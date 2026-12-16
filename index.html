@@ -19,6 +19,8 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);bord
 .meter-bad{border-color:var(--r)!important;box-shadow:0 0 0 2px rgba(192,57,43,.2)}
 .alert{background:#fff8e6;border:1px solid #f0b429;color:#7a4a00;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:14px;line-height:1.4}.alert.bad{background:#fdecea;border-color:#e6a5a0;color:#8e1f16}
 @media(prefers-color-scheme:dark){.alert{background:#3a2c14;border-color:#b7791f;color:#f0b429}.alert.bad{background:#3a1d1b;border-color:#b04a40;color:#ff9b8f}}
+.protect{background:#e8f1fb;border:1px solid #9cc3ee;color:#174a7c;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.4}.protect .hint{color:#3a6a99}.protect .row{margin-top:8px}
+@media(prefers-color-scheme:dark){.protect{background:#16253a;border-color:#2f5d8f;color:#8fc2ff}.protect .hint{color:#7fa8d1}}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}.chip{min-height:38px;padding:6px 12px;border-radius:999px;font-size:14px;background:var(--c);border:1px solid var(--b);white-space:nowrap}
 </style></head><body>
 <header id=hd><button data-a=prev aria-label=Previous>‹</button><input type=date id=dt><button data-a=next aria-label=Next>›</button><div id=dow class=hint></div><div id=sync class=hint></div></header>
@@ -54,32 +56,40 @@ function implant(days,mo,pr){const B=pr=='B';let prev=null,cum=0;const rows=[],T
  Object.keys(days).filter(x=>x.startsWith(mo)).sort().forEach(k=>{const r=calc(days,k),o=prev===null?(B?r.openB:r.openD):prev,q=B?r.recB:r.recD,c=B?r.dipLB:r.dipLD,s=B?r.bl:r.dl;
   if(c===null){rows.push({k,o,q,s});return}const t=o+q-c,v=s-t;cum+=v;T.q+=q;T.s+=s;T.v+=v;rows.push({k,o,q,c,t,s,v,cum});prev=c});return{rows,T}}
 const FIELDS=['ref','sbA','sbB','sdA','sdB','bA','bB','dA','dB','pb','pd','rb','rd','dipB','dipD','tb','td','odB','odD','openB','openD'];
-function toFlat(k,d){const o={date:k,updatedAt:Date.now(),source:'phone'};if(laneOf(k)!=='A')o.lane=laneOf(k);if(d.lock)o.locked=1;else if(d._unl)o.unlock=1;FIELDS.forEach(c=>{if(has(d[c]))o[c]=n(d[c])});
+function toFlat(k,d){const o={date:k,updatedAt:Date.now(),source:'app'};if(laneOf(k)!=='A')o.lane=laneOf(k);if(d.lock)o.locked=1;else if(d._unl)o.unlock=1;if(d._forceSync)o.force='1';FIELDS.forEach(c=>{if(has(d[c]))o[c]=n(d[c])});
  DEN.forEach(m=>{const v=(d.cc||{})[m];if(has(v))o['cc'+m]=n(v)});
  (d.dd||[]).slice(0,9).forEach((x,i)=>{if(has(x.n))o['dd'+(i+1)+'n']=x.n;if(has(x.a))o['dd'+(i+1)+'a']=n(x.a)});return o}
 function fromFlat(sv){const d={cc:{},dd:[]};FIELDS.forEach(c=>{if(has(sv[c]))d[c]=sv[c]});DEN.forEach(m=>{if(has(sv['cc'+m]))d.cc[m]=sv['cc'+m]});
  for(let i=1;i<=9;i++)if(has(sv['dd'+i+'n'])||has(sv['dd'+i+'a']))d.dd.push({n:has(sv['dd'+i+'n'])?String(sv['dd'+i+'n']):'',a:has(sv['dd'+i+'a'])?sv['dd'+i+'a']:''});
- if(String(sv.locked)==='1')d.lock=1;d._u=d._sent=Number(sv.updatedAt);return d}
+ if(String(sv.locked)==='1')d.lock=1;if(has(sv.source))d.source=String(sv.source);d._u=d._sent=Number(sv.updatedAt);return d}
 const isEmptyDay=d=>!(FIELDS.some(c=>has(d[c]))||DEN.some(m=>has((d.cc||{})[m]))||(d.dd||[]).some(x=>has(x.n)||has(x.a)));
 function cleanEmpty(S){let c=0;Object.keys(S.days).forEach(k=>{const d=S.days[k];if(isEmptyDay(d)){if(d._sent)(S.tomb=S.tomb||{})[k]=Date.now();delete S.days[k];c++}});return c}
 async function syncCore(S,url,key,F){url=String(url||'').trim();key=String(key||'').trim();if(!url.startsWith('https://')||!url.endsWith('/exec'))throw new Error('Invalid Web app URL — must end with /exec');cleanEmpty(S);
  const INVALID='Invalid server response — check Web app URL and secret key';
- const J=async(r,field)=>{let res;try{res=await r.json()}catch(e){throw new Error(INVALID)}if(!res||res.ok===false||!Array.isArray(res[field]))throw new Error(res&&res.error?res.error:INVALID);return res};let got=0,sent=0;const over=[],skipped=[],refused=[];
+ const J=async(r,field)=>{let res;try{res=await r.json()}catch(e){throw new Error(INVALID)}if(!res||res.ok===false||!Array.isArray(res[field]))throw new Error(res&&res.error?res.error:INVALID);return res};let got=0,sent=0;const over=[],skipped=[],refused=[],conflicts=[],locked=[];
  const pull=async()=>{const o=await J(await F(url+'?action=list&since=0&key='+encodeURIComponent(key)),'days');
   o.days.forEach(sv=>{const k=sv.date,l=S.days[k],t=Number(sv.updatedAt||0),tb=(S.tomb||{})[k];
+   const isXl=String(sv.source||'')==='excel';
+   if(isXl&&!(l&&l._forceSync===true)){
+    if(tb)delete S.tomb[k];
+    if(String(sv.deleted)==='1'){delete S.days[k];got++;return}
+    const nd=fromFlat(sv);if(isEmptyDay(nd))return;nd.source='excel';nd._u=nd._sent=t;S.days[k]=nd;got++;return}
    if(l&&(l._u||1)>=t)return;if(tb&&tb>=t)return;if(tb)delete S.tomb[k];
    if(l&&l.lock&&(String(sv.locked)==='1'||l._sent!==(l._u||1))){skipped.push(k);return}
    if(l&&l._sent!==(l._u||1))return;
    if(String(sv.deleted)==='1')delete S.days[k];else{const nd=fromFlat(sv);if(isEmptyDay(nd))return;S.days[k]=nd}got++})};
  await pull();
- const up=[];Object.keys(S.days).forEach(k=>{const d=S.days[k];if(d._sent!==(d._u||1))up.push(toFlat(k,d))});
- Object.keys(S.tomb||{}).forEach(k=>{if(!S.days[k])up.push({date:k,deleted:1,unlock:1,updatedAt:S.tomb[k],source:'phone'})});
+ const up=[];Object.keys(S.days).forEach(k=>{const d=S.days[k];if(d.source==='excel')return;if(d._sent!==(d._u||1))up.push(toFlat(k,d))});
+ Object.keys(S.tomb||{}).forEach(k=>{if(!S.days[k])up.push({date:k,deleted:1,unlock:1,updatedAt:S.tomb[k],source:'app'})});
  if(up.length){const o=await J(await F(url,{method:'POST',body:JSON.stringify({key,days:up})}),'saved');
-  o.saved.forEach(k=>{if(S.days[k])S.days[k]._sent=S.days[k]._u||1;if(S.tomb)delete S.tomb[k]});sent=o.saved.length;
+  o.saved.forEach(k=>{if(S.days[k]){S.days[k]._sent=S.days[k]._u||1;delete S.days[k]._forceSync}if(S.tomb)delete S.tomb[k]});sent=o.saved.length;
   o.saved.forEach(k=>{if(S.days[k])delete S.days[k]._unl});
-  (o.locked||[]).forEach(k=>{const l=S.days[k];if(!l)return;if(l.lock)l._sent=l._u||1;else refused.push(k)});
-  if(o.conflicts.length)await pull()}
- return{sent,got,over,skipped,refused}}
+  const lockedDates=Array.isArray(o.locked)?o.locked:[],conflictDates=Array.isArray(o.conflicts)?o.conflicts:[];
+  lockedDates.forEach(k=>{locked.push(k);const l=S.days[k];if(!l)return;if(l.lock)l._sent=l._u||1;else refused.push(k)});
+  conflictDates.forEach(k=>conflicts.push(k));
+  conflictDates.concat(lockedDates).forEach(k=>{const l=S.days[k];if(l&&l.source==='excel')l._sent=l._u||1});
+  if(conflictDates.length)await pull()}
+ return{sent,got,over,skipped,refused,conflicts,locked}}
 const r2=x=>Math.round(x*100)/100;
 function parseReports(text){
  const L=String(text).replace(/\r/g,'').split('\n').map(x=>x.replace(/[*_~]/g,'').trim()),H=[];
@@ -110,6 +120,7 @@ function parseOne(lines,m){
  return p}
 function reportToDay(p,days,key){key=key||p.date;
  const ex=days[key];if(ex&&ex.lock)return{err:'This day is locked on the phone. Unlock it first.'};
+ if(ex&&ex.source==='excel')return{err:'This day is protected from Excel. Open the day and tap Override Excel first.'};
  const W={...days},notes=[],warns=[];delete W[key];const prev=prevOf(W,key);
  const d={bA:p.bA,bB:p.bB,dA:p.dA,dB:p.dB,pb:p.pb,pd:p.pd,rb:p.rb||0,rd:p.rd||0,dd:p.dd.map(x=>({n:x.n,a:x.a}))};
  if(p.ref!=null)d.ref=p.ref;if(p.dipB!=null)d.dipB=p.dipB;if(p.dipD!=null)d.dipD=p.dipD;if(ex&&ex.cc)d.cc=ex.cc;
@@ -150,13 +161,13 @@ const escAttr=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>
 function topDrawdowns(){const cnt={},lab={};Object.keys(S.days).forEach(k=>{const ds=S.days[k]||{};(ds.dd||[]).forEach(x=>{const nm=String(x&&x.n!=null?x.n:'').trim();if(!nm)return;const id=nm.toLowerCase();cnt[id]=(cnt[id]||0)+1;if(!lab[id])lab[id]=nm})});const out=Object.keys(cnt).map(id=>({n:lab[id],c:cnt[id]})).sort((a,b)=>b.c-a.c||a.n.localeCompare(b.n)).slice(0,6).map(x=>x.n);if(out.length<4)['ZESA','Generator','Lunch','Security'].forEach(n=>{if(out.length<4&&!out.some(x=>x.toLowerCase()===n.toLowerCase()))out.push(n)});return out}
 function renderDay(){const k=S.cur,d=S.days[k]||{},r=calc(S.days,k),first=!prevOf(S.days,k),lanes=lanesOf(k),hasLane=l=>lanes.some(x=>laneOf(x)===l),nextLane=lanes.length?(hasLane('B')?(hasLane('C')?(hasLane('D')?'':'D'):'C'):'B'):'',laneBar=lanes.length?`<div class=card><div class=row>${lanes.map(x=>`<button data-a=glane data-k="${x}"${x===k?' class=p':''}>${laneOf(x)}</button>`).join('')}${nextLane?`<button class=lane-add data-a=addlane data-l="${nextLane}">+ Lane ${nextLane}</button>`:''}</div></div>`:'';
  const I=(a,l,v,ph)=>`<label>${l}<input type=number step=any inputmode=decimal data-k="${a}" value="${has(v)?v:''}" placeholder="${has(ph)?ph:''}"></label>`;
- const lk=!!d.lock;let h=`<div id=warns></div><div class=hero><div class=hl>Banking (USD)</div><div class=ha id=hBank>$${f0(r.bank)}</div><div class=hs>Over / under <b id=hOver class="${r.over<0?'neg':''}">${f2(r.over)}</b></div></div>`+laneBar+(lk?'<div class=card>🔒 This day is locked. Unlock it to make changes.</div>':'');h+=`<h3 class=ref><span class=ic>🔢</span>Driveway ref</h3><div class=g>${I('ref','Driveway ref',d.ref,r.no)}</div><h3 class=fuel><span class=ic>⛽</span>Start readings</h3><div class=g>${I('sbA','Blend A start',d.sbA,r.st.bA)}${I('sbB','Blend B start',d.sbB,r.st.bB)}${I('sdA','Diesel A start',d.sdA,r.st.dA)}${I('sdB','Diesel B start',d.sdB,r.st.dB)}</div><p class=hint>Leave empty to carry on from the previous day's closing reading.</p>`;
+ const lk=!!d.lock,xl=d.source==='excel',ro=lk||xl;let h=`<div id=warns></div><div class=hero><div class=hl>Banking (USD)</div><div class=ha id=hBank>$${f0(r.bank)}</div><div class=hs>Over / under <b id=hOver class="${r.over<0?'neg':''}">${f2(r.over)}</b></div></div>`+laneBar+(xl?'<div class="protect"><b>📊 Excel Protected</b><div class="hint">This day was written from Excel. Editing is disabled to protect the sheet data.</div><div class="row"><button data-a=overrideexcel>Override Excel</button></div></div>':'')+(lk?'<div class=card>🔒 This day is locked. Unlock it to make changes.</div>':'');h+=`<h3 class=ref><span class=ic>🔢</span>Driveway ref</h3><div class=g>${I('ref','Driveway ref',d.ref,r.no)}</div><h3 class=fuel><span class=ic>⛽</span>Start readings</h3><div class=g>${I('sbA','Blend A start',d.sbA,r.st.bA)}${I('sbB','Blend B start',d.sbB,r.st.bB)}${I('sdA','Diesel A start',d.sdA,r.st.dA)}${I('sdB','Diesel B start',d.sdB,r.st.dB)}</div><p class=hint>Leave empty to carry on from the previous day's closing reading.</p>`;
  if(first||k.slice(8)=='01')h+=`<h3 class=stock><span class=ic>📦</span>Opening stock</h3><div class=g>${I('odB','Opening dip blend (mm)',d.odB)}${I('odD','Opening dip diesel (cm)',d.odD)}${I('openB','or opening stock blend (L)',d.openB,Math.round(r.openB*100)/100)}${I('openD','or opening stock diesel (L)',d.openD,Math.round(r.openD*100)/100)}</div><p class=hint>Leave empty to carry on from the previous day.</p>`;
  h+=`<h3 class=fuel><span class=ic>⛽</span>Pump readings</h3><div class=g>${I('bA','Blend A',d.bA,r.st.bA)}${I('bB','Blend B',d.bB,r.st.bB)}${I('dA','Diesel A',d.dA,r.st.dA)}${I('dB','Diesel B',d.dB,r.st.dB)}</div>
  <h3 class=stock><span class=ic>💰</span>Prices & stock</h3><div class=g>${I('pb','Blend price',d.pb,r.pb)}${I('pd','Diesel price',d.pd,r.pd)}${I('rb','Blend receipts (L)',d.rb)}${I('rd','Diesel receipts (L)',d.rd)}${I('dipB','Blend dip (mm)',d.dipB)}${I('dipD','Diesel dip (cm)',d.dipD)}${I('tb','Petrol pump test (L)',d.tb)}${I('td','Diesel pump test (L)',d.td)}</div>
  <h3 class=cash><span class=ic>💸</span>Drawdowns</h3><div class=chips>`+topDrawdowns().map(nm=>`<button type=button class=chip data-a=ddpick data-n="${escAttr(nm)}">${escAttr(nm)}</button>`).join('')+`</div>`+(d.dd||[]).map((x,i)=>`<div class=row><input data-dd="${i}:n" value="${x.n||''}" placeholder="Name" style="flex:2"><input type=number step=any inputmode=decimal data-dd="${i}:a" value="${has(x.a)?x.a:''}" placeholder="$"><button data-a=del data-i=${i} style="flex:0 0 40px">×</button></div>`).join('')+`<div class=row><button data-a=add>+ Add drawdown</button></div>
- <h3 class=cash><span class=ic>💵</span>Cash count</h3><div class=g>`+DEN.map(m=>`<label>$${m} notes<span class=ccw><button type=button data-a=ccdec data-m="${m}" aria-label="Decrease $${m} notes">-</button><input type=number inputmode=numeric data-cc="${m}" value="${has((d.cc||{})[m])?d.cc[m]:''}"><button type=button data-a=ccinc data-m="${m}" aria-label="Increase $${m} notes">+</button></span></label>`).join('')+`</div><div id=res></div><div class=row><button class=p data-a=report>WhatsApp report</button><button data-a=lock>${lk?'🔓 Unlock day':'🔒 Lock day'}</button></div><div class=row><button data-a=forcesync>↻ Force sync</button>${lk?'':'<button data-a=delday>Delete day</button>'}</div>`;
- $('#day').innerHTML=h;if(lk){$('#day').querySelectorAll('input').forEach(i=>i.disabled=true);$('#day').querySelectorAll('[data-a=add],[data-a=del],[data-a=ddpick]').forEach(b=>b.hidden=true);$('#day').querySelectorAll('[data-a=ccdec],[data-a=ccinc]').forEach(b=>b.disabled=true)}$('#dt').value=baseDate(k);const _d=document.getElementById('dow');if(_d)_d.textContent=dow(baseDate(k));renderRes()}
+ <h3 class=cash><span class=ic>💵</span>Cash count</h3><div class=g>`+DEN.map(m=>`<label>$${m} notes<span class=ccw><button type=button data-a=ccdec data-m="${m}" aria-label="Decrease $${m} notes">-</button><input type=number inputmode=numeric data-cc="${m}" value="${has((d.cc||{})[m])?d.cc[m]:''}"><button type=button data-a=ccinc data-m="${m}" aria-label="Increase $${m} notes">+</button></span></label>`).join('')+`</div><div id=res></div><div class=row><button class=p data-a=report>WhatsApp report</button>${xl?'':`<button data-a=lock>${lk?'🔓 Unlock day':'🔒 Lock day'}</button>`}</div><div class=row>${xl?'':'<button data-a=forcesync>↻ Force sync</button>'}${(lk||xl)?'':'<button data-a=delday>Delete day</button>'}</div>`;
+ $('#day').innerHTML=h;if(ro){$('#day').querySelectorAll('input').forEach(i=>i.disabled=true);$('#day').querySelectorAll('[data-a=add],[data-a=del],[data-a=ddpick]').forEach(b=>b.hidden=true);$('#day').querySelectorAll('[data-a=ccdec],[data-a=ccinc]').forEach(b=>b.disabled=true)}$('#dt').value=baseDate(k);const _d=document.getElementById('dow');if(_d)_d.textContent=dow(baseDate(k));renderRes()}
 function renderRes(){const k=S.cur,d=S.days[k]||{},r=calc(S.days,k);const hb=$('#hBank');if(hb)hb.textContent='$'+f0(r.bank);const ho=$('#hOver');if(ho){ho.textContent=f2(r.over);ho.className=r.over<0?'neg':''}
  const MW={bA:'Blend A',bB:'Blend B',dA:'Diesel A',dB:'Diesel B'},badM=['bA','bB','dA','dB'].filter(c=>has(d[c])&&n(d[c])<r.st[c]);
  ['bA','bB','dA','dB'].forEach(c=>{const inp=$('#day').querySelector('input[data-k="'+c+'"]');if(inp)inp.classList.toggle('meter-bad',badM.indexOf(c)>=0)});
@@ -182,17 +193,18 @@ async function runSync(auto){const say=m=>{const s=$('#sst');if(s)s.textContent=
  if(!navigator.onLine){say('Offline. Your data is safe on this phone and will sync when you are online.');return 'Offline — will sync when you are online.'}
  say('Syncing...');
  try{const r=await syncCore(S,SY.url,SY.key,(u,o)=>fetch(u,o));save();SY.last=new Date().toLocaleString();SY.lastAt=Date.now();saveSY();renderDay();renderSync();
-  const m='Synced '+SY.last+'. Sent '+r.sent+', received '+r.got+'.'+(r.over.length?' Updated from the cloud because they were newer there: '+r.over.join(', ')+'.':'')+(r.skipped.length?' Locked here, not changed: '+r.skipped.join(', ')+'.':'')+(r.refused.length?' NOT sent, locked on the cloud: '+r.refused.join(', ')+'.':'');say(m);return m}
+  const prot=(r.conflicts||[]).concat(r.locked||[]);
+  const m='Synced '+SY.last+'. Sent '+r.sent+', received '+r.got+'.'+(r.over.length?' Updated from the cloud because they were newer there: '+r.over.join(', ')+'.':'')+(r.skipped.length?' Locked here, not changed: '+r.skipped.join(', ')+'.':'')+(prot.length?' Skipped '+prot.length+' protected/locked day(s) ('+prot.join(', ')+').':'');say(m);return m}
  catch(e){const m='Sync failed: '+e.message;say(m);return m}}
 function renderSync(){const el=$('#sync');if(!el)return;if(!SY.url||!SY.key){el.textContent='';return}if(!SY.last){el.innerHTML='<span class=wn>⚠ Not synced yet</span>';return}const age=SY.lastAt?Date.now()-SY.lastAt:0;el.innerHTML=age>86400000?'<span class=wn>⚠ Not backed up today ('+SY.last+')</span>':'<span style="color:var(--a)">✓ Synced '+SY.last+'</span>'}
 function show(t){['day','rpt','imp','dat'].forEach(x=>{$('#'+x).hidden=x!=t});document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));$('#hd').style.display=(t=='dat'||t=='rpt')?'none':'';if(t=='imp')renderImp();if(t=='dat')renderDat();if(t=='rpt')renderRpt()}
 function go(k){S.cur=k;save();renderDay()}
 let lastDDName=null;document.addEventListener('focusin',e=>{const t=e.target;if(!t||!t.dataset)return;if(t.dataset.dd&&t.dataset.dd.slice(-2)==':n')lastDDName=t;else if(t.matches&&t.matches('input,textarea'))lastDDName=null});
 document.addEventListener('input',e=>{const t=e.target;if(t.id=='dt'){if(t.value)go(t.value);return}if(t.id=='stn'){S.station=t.value;save();return}if(t.id=='su'){SY.url=t.value.trim();saveSY();return}if(t.id=='sk'){SY.key=t.value.trim();saveSY();return}if(t.id=='rptQ'){RPT.q=t.value;renderRptFeed();return}
- if((S.days[S.cur]||{}).lock)return;
+ const cur=S.days[S.cur]||{};if(cur.lock||cur.source==='excel')return;
  const d=S.days[S.cur]=S.days[S.cur]||{};if(t.dataset.k)d[t.dataset.k]=t.value;
  else if(t.dataset.cc)(d.cc=d.cc||{})[t.dataset.cc]=t.value;
- else if(t.dataset.dd){const[i,f]=t.dataset.dd.split(':');d.dd[i][f]=t.value}else return;d._u=Date.now();save();renderRes();scheduleSync()});
+ else if(t.dataset.dd){const[i,f]=t.dataset.dd.split(':');d.dd[i][f]=t.value}else return;d.source='app';d._u=Date.now();save();renderRes();scheduleSync()});
 document.addEventListener('change',e=>{if(e.target.id=='rptMo'){RPT.month=e.target.value;renderRptFeed();return}if(e.target.id=='fi'){const f=e.target.files[0];if(!f)return;f.text().then(x=>{try{const o=JSON.parse(x);if(!o.days)throw 0;if(confirm('Replace all data on this phone with the backup?')){S=o;S.cur=Object.keys(S.days).sort().pop();save();show('day');renderDay()}}catch(_){alert('Not a valid backup file')}})}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,d=S.days[S.cur]||{};
  if(b.dataset.t)return show(b.dataset.t);
@@ -201,12 +213,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(a=='rwa'){location.href='https://wa.me/?text='+encodeURIComponent(rep(S.station,calc(S.days,b.dataset.k),S.days[b.dataset.k]||{}));return}
  if(a=='ropen'){go(b.dataset.k);show('day');return}
  if(a=='glane'){go(b.dataset.k);return}
- if(a=='addlane'){const bd=baseDate(S.cur),l=b.dataset.l||'B',nk=bd+(l==='A'?'':l);if(S.days[nk]){go(nk);return}const cd=S.days[S.cur]||{},cr=calc(S.days,S.cur),nd={_u:Date.now()};const pb=has(cd.pb)?cd.pb:cr.pb,pd=has(cd.pd)?cd.pd:cr.pd;if(has(pb))nd.pb=pb;if(has(pd))nd.pd=pd;S.days[nk]=nd;go(nk);scheduleSync();return}
- if(a=='ddpick'){if(d.lock)return;const nm=(b.dataset.n||'').trim();if(!nm)return;const q=S.days[S.cur]=S.days[S.cur]||d,dd=q.dd=q.dd||[];let idx=-1;
+ if(a=='addlane'){const bd=baseDate(S.cur),l=b.dataset.l||'B',nk=bd+(l==='A'?'':l);if(S.days[nk]){go(nk);return}const cd=S.days[S.cur]||{},cr=calc(S.days,S.cur),nd={_u:Date.now(),source:'app'};const pb=has(cd.pb)?cd.pb:cr.pb,pd=has(cd.pd)?cd.pd:cr.pd;if(has(pb))nd.pb=pb;if(has(pd))nd.pd=pd;S.days[nk]=nd;go(nk);scheduleSync();return}
+ if(a=='ddpick'){if(d.lock||d.source==='excel')return;const nm=(b.dataset.n||'').trim();if(!nm)return;const q=S.days[S.cur]=S.days[S.cur]||d,dd=q.dd=q.dd||[];let idx=-1;
   if(lastDDName&&document.contains(lastDDName)){const i=parseInt(lastDDName.dataset.dd,10);if(!isNaN(i)&&dd[i])idx=i}
   if(idx<0)idx=dd.findIndex(x=>!String((x&&x.n)||'').trim());
   if(idx<0){if(dd.length>=9)return;dd.push({n:nm,a:''});idx=dd.length-1}else{if(!dd[idx])dd[idx]={n:'',a:''};dd[idx].n=nm}
-  lastDDName=null;q._u=Date.now();save();renderDay();const ain=$('#day').querySelector('input[data-dd="'+idx+':a"]');if(ain)ain.focus();scheduleSync();return}
+  lastDDName=null;q.source='app';q._u=Date.now();save();renderDay();const ain=$('#day').querySelector('input[data-dd="'+idx+':a"]');if(ain)ain.focus();scheduleSync();return}
  if(a=='prev')go(prevKey(S.cur));else if(a=='next')go(nextKey(S.cur));
  else if(a=='wiopen'){$('#wi').style.display='flex'}
  else if(a=='wiclose')$('#wi').style.display='none';
@@ -222,22 +234,26 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   $('#wp').innerHTML=h;const n=WI.filter(i=>!i.err).length;$('#wsv').hidden=!n;$('#wsv').textContent='Save '+n+' day'+(n>1?'s':'')}
  else if(a=='wisave'){const ok=WI.filter(i=>!i.err),over=ok.filter(i=>i.x.ex).map(i=>i.disp||i.key);if(!ok.length)return;
   if(over.length&&!confirm('Replace the existing day(s) '+over.join(', ')+'? Their cash count is kept.'))return;
-  ok.forEach((i,k)=>{i.x.d._u=Date.now()+k;S.days[i.key]=i.x.d});save();scheduleSync();$('#wi').style.display='none';$('#wt').value='';$('#wp').innerHTML='';$('#wsv').hidden=true;
+  ok.forEach((i,k)=>{i.x.d.source='app';i.x.d._u=Date.now()+k;S.days[i.key]=i.x.d});save();scheduleSync();$('#wi').style.display='none';$('#wt').value='';$('#wp').innerHTML='';$('#wsv').hidden=true;
   show('day');go(ok[ok.length-1].key);alert('Saved '+ok.length+' day(s). Tap Sync now on the Data tab to send them to the cloud.')}
- else if(a=='lockall'){const ks=Object.keys(S.days).filter(k=>{const q=S.days[k];return q&&!q.lock&&!isEmptyDay(q)});if(!ks.length){alert('All days are already locked.');return}if(!confirm('Lock '+ks.length+' unlocked days? Locked days cannot be edited until unlocked.'))return;const now=Date.now();ks.forEach(k=>{const q=S.days[k];q.lock=true;delete q._unl;q._u=now});save();renderDay();if(!$('#rpt').hidden)renderRpt();if(!$('#dat').hidden)renderDat();scheduleSync()}
+ else if(a=='lockall'){const ks=Object.keys(S.days).filter(k=>{const q=S.days[k];return q&&!q.lock&&!isEmptyDay(q)&&q.source!=='excel'});if(!ks.length){alert('No unlocked days to lock.');return}if(!confirm('Lock '+ks.length+' unlocked days? Locked days cannot be edited until unlocked.'))return;const now=Date.now();ks.forEach(k=>{const q=S.days[k];q.lock=true;delete q._unl;q.source='app';q._u=now});save();renderDay();if(!$('#rpt').hidden)renderRpt();if(!$('#dat').hidden)renderDat();scheduleSync()}
  else if(a=='lock'){const q=S.days[S.cur];if(!q||isEmptyDay(q)){alert('There is nothing to lock yet.');return}
-  if(q.lock){const later=Object.keys(S.days).some(k=>k>S.cur);if(confirm('Unlock '+S.cur+'?'+(later?'\n\nLater days take their start readings and stock from this day, so any change here will carry into them.':''))){delete q.lock;q._unl=1;q._u=Date.now();save();renderDay()}}
-  else{q.lock=1;delete q._unl;q._u=Date.now();save();renderDay()}}
- else if(a=='ccdec'||a=='ccinc'){if(d.lock)return;const m=b.dataset.m,q=S.days[S.cur]=S.days[S.cur]||d,cc=q.cc=q.cc||{},v=Math.max(0,(parseInt(cc[m],10)||0)+(a=='ccinc'?1:-1));cc[m]=v;q._u=Date.now();const inp=$('#day').querySelector('input[data-cc="'+m+'"]');if(inp)inp.value=v;save();renderRes();scheduleSync()}
- else if(a=='add'){if(d.lock)return;const q=S.days[S.cur]=S.days[S.cur]||d;(q.dd=q.dd||[]).push({n:'',a:''});q._u=Date.now();save();renderDay()}
- else if(a=='del'){if(d.lock)return;d.dd.splice(+b.dataset.i,1);d._u=Date.now();save();renderDay()}
- else if(a=='delday'){if(d.lock){alert('Unlock this day first.');return}if(confirm('Delete all data for '+S.cur+'?')){delete S.days[S.cur];(S.tomb=S.tomb||{})[S.cur]=Date.now();save();renderDay();scheduleSync()}}
+  if(q.source==='excel'){alert('This day is protected from Excel. Tap Override Excel first.');return}
+  if(q.lock){const later=Object.keys(S.days).some(k=>k>S.cur);if(confirm('Unlock '+S.cur+'?'+(later?'\n\nLater days take their start readings and stock from this day, so any change here will carry into them.':''))){delete q.lock;q._unl=1;q.source='app';q._u=Date.now();save();renderDay()}}
+  else{q.lock=1;delete q._unl;q.source='app';q._u=Date.now();save();renderDay()}}
+ else if(a=='ccdec'||a=='ccinc'){if(d.lock||d.source==='excel')return;const m=b.dataset.m,q=S.days[S.cur]=S.days[S.cur]||d,cc=q.cc=q.cc||{},v=Math.max(0,(parseInt(cc[m],10)||0)+(a=='ccinc'?1:-1));cc[m]=v;q.source='app';q._u=Date.now();const inp=$('#day').querySelector('input[data-cc="'+m+'"]');if(inp)inp.value=v;save();renderRes();scheduleSync()}
+ else if(a=='add'){if(d.lock||d.source==='excel')return;const q=S.days[S.cur]=S.days[S.cur]||d;(q.dd=q.dd||[]).push({n:'',a:''});q.source='app';q._u=Date.now();save();renderDay()}
+ else if(a=='del'){if(d.lock||d.source==='excel')return;d.dd.splice(+b.dataset.i,1);d.source='app';d._u=Date.now();save();renderDay()}
+ else if(a=='delday'){if(d.lock){alert('Unlock this day first.');return}if(d.source==='excel'){alert('This day is protected from Excel. Tap Override Excel first.');return}if(confirm('Delete all data for '+S.cur+'?')){delete S.days[S.cur];(S.tomb=S.tomb||{})[S.cur]=Date.now();save();renderDay();scheduleSync()}}
  else if(a=='report'){$('#rt').value=rep(S.station,calc(S.days,S.cur),d);$('#rep').style.display='flex'}
  else if(a=='close')$('#rep').style.display='none';
  else if(a=='copy'){const t=$('#rt');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).catch(()=>document.execCommand('copy')).then(()=>{b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy',1500)})}
  else if(a=='wa')location.href='https://wa.me/?text='+encodeURIComponent($('#rt').value);
  else if(a=='exp'){const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='fuel-backup-'+new Date().toISOString().slice(0,10)+'.json';l.click()}
- else if(a=='impb')$('#fi').click();else if(a=='forcesync'){const q=S.days[S.cur];if(!q||isEmptyDay(q)){alert('This day has no data to sync.');return}q._u=Date.now();delete q._sent;save();runSync(false).then(m=>{if(m)alert(m)})}else if(a=='sync')runSync(false)});
+ else if(a=='impb')$('#fi').click();
+ else if(a=='overrideexcel'){const q=S.days[S.cur];if(!q||q.source!=='excel')return;if(!confirm('Override Excel protection for '+S.cur+'? Editing this day will detach it from Excel protection. The phone will be allowed to overwrite the Excel row in Google Sheets on the next sync. Continue?'))return;q.source='app';q._forceSync=true;save();renderDay()}
+ else if(a=='forcesync'){const q=S.days[S.cur];if(!q||isEmptyDay(q)){alert('This day has no data to sync.');return}if(q.source==='excel'){alert('This day is protected from Excel. Tap Override Excel first.');return}q.source='app';q._u=Date.now();delete q._sent;save();runSync(false).then(m=>{if(m)alert(m)})}
+ else if(a=='sync')runSync(false)});
 function initPWA(){
  const ICON="data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#0b6b3a'/><path d='M18 47V17a4 4 0 0 1 4-4h13a4 4 0 0 1 4 4v30M13 47h31' fill='none' stroke='#fff' stroke-width='4' stroke-linecap='round'/><rect x='23' y='20' width='11' height='9' rx='2' fill='#fff'/><path d='M39 27h5a6 6 0 0 1 6 6v7a4 4 0 0 0 8 0V25l-6-6' fill='none' stroke='#fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
  try{const mf={name:'Jerera Fuel',short_name:'Jerera Fuel',start_url:location.href.split('#')[0],scope:new URL('./',location.href).href,display:'standalone',background_color:'#f4f6f8',theme_color:'#0b6b3a',icons:[{src:ICON,sizes:'any',type:'image/svg+xml',purpose:'any'}]};const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}));document.head.appendChild(l)}catch(e){}
