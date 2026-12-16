@@ -1,0 +1,41 @@
+# Jerera Fuel Station App — Project Context & Architecture
+
+## 1. Repository & Deployment
+- **Live App URL:** `https://mambondini2026.github.io/fuel-station-app/`
+- **GitHub Repo:** `https://github.com/mambondini2026/fuel-station-app.git` (`main` branch, root folder)
+- **Main App File:** `index.html` (offline-first single-file vanilla HTML5/CSS3/JS PWA used on Pixel 7 Pro)
+- **Local Backup File:** `fuel-station-app.html` in `C:\Users\ideapad GAMING\Desktop\deepseek web app`
+- **Workflow Rule:** Discuss and plan features before editing code. Whenever `index.html` is updated, keep it as a self-contained single-file PWA and push changes to `origin main`.
+- **Versioning Rule:** `APP_VERSION` near the top of the `<script>` block in `index.html` (currently `'v2.4'`) drives the visible Data-tab `App Version` label and the Service Worker cache name (`'jerera-fuel-' + APP_VERSION`). Bump `APP_VERSION` on every future edit to `index.html` before pushing to `origin main` so mobile offline shells invalidate reliably.
+
+## 2. Backend, Sync Stack & Security Rules
+- **Cloud Backend:** Google Sheets (`Days` tab) + Google Apps Script Web App (`Code.gs` `/exec`). **Do NOT migrate to Supabase.**
+- **Apps Script Backend File:** `Code.gs` in the repository root is the Apps Script source (paste into the Google Sheet's Extensions > Apps Script editor and redeploy after edits). `SECRET` stays blank in the repo for security; the real key lives only in the deployed script and the user's local app/Excel settings.
+- **Desktop Integration:** Macro-enabled Excel workbook (`master.xlsm` / `Module3` VBA) pulls and pushes daily sheets (`NNN-MM-YY`) via JSON `fetch`.
+- **Security Rule:** NEVER hardcode the Google Apps Script Web App URL or secret key inside `index.html` or any committed file (the GitHub repository is public). The user enters `{ url, key }` manually in the app's Data/Settings UI, stored locally in `localStorage` under `fuelsync1` (`{ url, key, last, lastAt }`).
+- **Excel Source Protection:** Rows where `source === 'excel'` originate from `master.xlsm` and must never be overwritten by automatic background phone syncs unless the user explicitly triggers a manual force-sync.
+
+## 3. Google Sheets (`Days` Tab) & `Code.gs` Schema
+Exact `COLS` array order expected by `Code.gs` (Version 3):
+1. **Identity & Ref:** `date` (`YYYY-MM-DD` or `YYYY-MM-DD[A-Za-z]` for multi-driveway lanes like `2026-12-08B`), `ref` (Driveway Ref number)
+2. **Opening Pump Meters:** `sbA`, `sbB` (Blend/Petrol A & B), `sdA`, `sdB` (Diesel A & B)
+3. **Closing Pump Meters:** `bA`, `bB` (Blend A & B), `dA`, `dB` (Diesel A & B)
+4. **Unit Prices ($/L):** `pb` (Blend/Petrol), `pd` (Diesel)
+5. **Fuel Deliveries / Receipts (Litres):** `rb` (Blend), `rd` (Diesel)
+6. **Physical Tank Dips:** `dipB` (Blend dip in **mm**, 12,500L tank, 0–1944mm), `dipD` (Diesel dip in **cm**, 25,000L tank, 0–230cm)
+7. **Pump Tests (Litres):** `tb` (Blend test), `td` (Diesel test)
+8. **Opening Stock / Dips (Litres):** `odB`, `odD`, `openB`, `openD`
+9. **Cash Denominations (Counts):** `cc100`, `cc50`, `cc20`, `cc10`, `cc5`, `cc2`, `cc1`
+10. **Drawdowns / Expenses / Credit Customers (Slots 1–9):** `dd1n`, `dd1a` through `dd9n`, `dd9a` (Name + USD Amount)
+11. **Sync Metadata:** `updatedAt` (epoch ms), `source` (`'excel'` or `'app'`), `deleted` (`1` or empty), `locked` (`1` or empty)
+
+## 4. App Tabs & Core Features (`index.html`)
+- **Tabs:** `📝 Day`, `📋 Reports`, `📊 Implant`, `⚙ Data`
+- **Multi-Lane Shift Entry:** Supports lanes `A`, `B`, `C`, `D` (`YYYY-MM-DD`, `YYYY-MM-DDB`, etc.) with one-tap lane creation carrying forward closing pump readings as next shift's opening readings.
+- **Mistake Protection:** Flags closing readings red and warns if `Closing < Start` (negative litres) or if Over/Under cash variance exceeds `$25`.
+- **WhatsApp Report Import & Export:** Parses and generates the station's standardized `*Sales for: DD/MM/YY*` report (Driveway Ref, Product prices, Receipts, Sales, Drawdowns, Banking USD, Pump readings, Product dips in Ltrs & cm/mm, Tank variances).
+- **Implant Loss / Stock Control:** Tracks `Opening Dip + Receipts - Sales = Book Stock` vs. `Product Dip` to compute daily and cumulative litre/percentage variances for Blend and Diesel.
+- **Offline PWA:** Service Worker offline shell cache, inline SVG fuel-pump icon, single-day lock, and bulk `🔒 Lock all unlocked days`.
+
+## Related Reference Documents
+- `CONTEXT.md` and `SYSTEM_REFERENCE.md` contain the deeper technical/debugging reference for sync internals, Apps Script behavior, and Excel VBA macros.
