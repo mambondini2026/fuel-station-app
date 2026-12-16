@@ -6,7 +6,7 @@
 - **Main App File:** `index.html` (offline-first single-file vanilla HTML5/CSS3/JS PWA used on Pixel 7 Pro)
 - **Local Backup File:** `fuel-station-app.html` in `C:\Users\ideapad GAMING\Desktop\deepseek web app`
 - **Workflow Rule:** Discuss and plan features before editing code. Whenever `index.html` is updated, keep it as a self-contained single-file PWA and push changes to `origin main`.
-- **Versioning Rule:** `APP_VERSION` near the top of the `<script>` block in `index.html` (currently `'v2.5'`) drives the visible Data-tab `App Version` label and the Service Worker cache name (`'jerera-fuel-' + APP_VERSION`). Bump `APP_VERSION` on every future edit to `index.html` before pushing to `origin main` so mobile offline shells invalidate reliably.
+- **Versioning Rule:** `APP_VERSION` near the top of the `<script>` block in `index.html` (currently `'v2.6'`) drives the visible Data-tab `App Version` label and the Service Worker cache name (`'jerera-fuel-' + APP_VERSION`). Bump `APP_VERSION` on every future edit to `index.html` before pushing to `origin main` so mobile offline shells invalidate reliably.
 
 ## 2. Backend, Sync Stack & Security Rules
 - **Cloud Backend:** Google Sheets (`Days` tab) + Google Apps Script Web App (`Code.gs` `/exec`). **Do NOT migrate to Supabase.**
@@ -30,7 +30,8 @@ Exact `COLS` array order expected by `Code.gs` (Version 3):
 11. **Sync Metadata:** `updatedAt` (epoch ms), `source` (`'excel'` or `'app'`), `deleted` (`1` or empty), `locked` (`1` or empty)
 
 ## 4. App Tabs & Core Features (`index.html`)
-- **Tabs:** `📝 Day`, `📋 Reports`, `📊 Implant`, `⚙ Data`
+- **Tabs:** `📝 Day`, `📋 Reports`, `📊 Implant`, `👥 Accounts`, `⚙ Data`
+- **Accounts Tab:** Scans all non-deleted saved days across drawdown slots `dd1n`–`dd9a`, parses fuel litres/product (`ltr`/`litre` before Diesel/Blend/Petrol) and classifies expense keywords vs. customer accounts. Provides live search, category pills (`All`/`Customers`/`Expenses`), period filter (`This Month`/`All Time`/month picker), recurring-name quick-pick chips, filtered Totals/Fuel Litres/Entries summary, newest-first cards that jump to the shift, and a one-tap `Copy Statement` WhatsApp summary with toast.
 - **Multi-Lane Shift Entry:** Supports lanes `A`, `B`, `C`, `D` (`YYYY-MM-DD`, `YYYY-MM-DDB`, etc.) with one-tap lane creation carrying forward closing pump readings as next shift's opening readings.
 - **Mistake Protection:** Flags closing readings red and warns if `Closing < Start` (negative litres) or if Over/Under cash variance exceeds `$25`.
 - **WhatsApp Report Import & Export:** Parses and generates the station's standardized `*Sales for: DD/MM/YY*` report (Driveway Ref, Product prices, Receipts, Sales, Drawdowns, Banking USD, Pump readings, Product dips in Ltrs & cm/mm, Tank variances).
