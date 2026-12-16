@@ -58,8 +58,9 @@ function fromFlat(sv){const d={cc:{},dd:[]};FIELDS.forEach(c=>{if(has(sv[c]))d[c
 const isEmptyDay=d=>!(FIELDS.some(c=>has(d[c]))||DEN.some(m=>has((d.cc||{})[m]))||(d.dd||[]).some(x=>has(x.n)||has(x.a)));
 function cleanEmpty(S){let c=0;Object.keys(S.days).forEach(k=>{const d=S.days[k];if(isEmptyDay(d)){if(d._sent)(S.tomb=S.tomb||{})[k]=Date.now();delete S.days[k];c++}});return c}
 async function syncCore(S,url,key,F){cleanEmpty(S);
- const J=async r=>{const o=await r.json();if(!o.ok)throw new Error(o.error||'error');return o};let got=0,sent=0;const over=[],skipped=[],refused=[];
- const pull=async()=>{const o=await J(await F(url+'?action=list&since=0&key='+encodeURIComponent(key)));
+ const BAD='Invalid response from server — check Web app URL (/exec) and secret key';
+ const J=async(r,field)=>{let res;try{res=await r.json()}catch(e){throw new Error(BAD)}if(!res||!res.ok||!Array.isArray(res[field]))throw new Error((res&&res.error)||BAD);return res};let got=0,sent=0;const over=[],skipped=[],refused=[];
+ const pull=async()=>{const o=await J(await F(url+'?action=list&since=0&key='+encodeURIComponent(key)),'days');
   o.days.forEach(sv=>{const k=sv.date,l=S.days[k],t=Number(sv.updatedAt||0),tb=(S.tomb||{})[k];
    if(l&&(l._u||1)>=t)return;if(tb&&tb>=t)return;if(tb)delete S.tomb[k];
    if(l&&l.lock&&(String(sv.locked)==='1'||l._sent!==(l._u||1))){skipped.push(k);return}
@@ -68,7 +69,7 @@ async function syncCore(S,url,key,F){cleanEmpty(S);
  await pull();
  const up=[];Object.keys(S.days).forEach(k=>{const d=S.days[k];if(d._sent!==(d._u||1))up.push(toFlat(k,d))});
  Object.keys(S.tomb||{}).forEach(k=>{if(!S.days[k])up.push({date:k,deleted:1,unlock:1,updatedAt:S.tomb[k],source:'phone'})});
- if(up.length){const o=await J(await F(url,{method:'POST',body:JSON.stringify({key,days:up})}));
+ if(up.length){const o=await J(await F(url,{method:'POST',body:JSON.stringify({key,days:up})}),'saved');
   o.saved.forEach(k=>{if(S.days[k])S.days[k]._sent=S.days[k]._u||1;if(S.tomb)delete S.tomb[k]});sent=o.saved.length;
   o.saved.forEach(k=>{if(S.days[k])delete S.days[k]._unl});
   (o.locked||[]).forEach(k=>{const l=S.days[k];if(!l)return;if(l.lock)l._sent=l._u||1;else refused.push(k)});
