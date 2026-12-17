@@ -5,7 +5,7 @@ Option Explicit
 ' ============================================================
 '  CLOUD SYNC  -  Fuel Station phone app  <->  this workbook
 '  Macros to run:  AddSyncButtons, SendDayToCloud, SendAllDaysToCloud, GetDaysFromCloud,
-'                  LockDay, UnlockDay, ToggleDayLock
+'                  LockDay, UnlockDay, ToggleDayLock, NewSheet, ImportWhatsApp, StartNewMonth
 ' ============================================================
 
 ' ---- Settings: fill these two in ----
@@ -1251,3 +1251,259 @@ End Sub
 
 
 
+
+' =====================================================================
+'  START NEW MONTH   archives old month, keeps last day as anchor,
+'                    creates 001-MM-YY (with Day-1 physical dip J8/L8),
+'                    and regenerates BLEND IMPLANT & DIESEL IMPLANT
+' =====================================================================
+Sub StartNewMonth()
+    Dim lastAnchor As Worksheet, prevDt As Date, nextDt As Date
+    Dim newMm As Long, newYy As Long, newSuffix As String, anchorName As String
+    Dim ws As Worksheet, toDel As New Collection, v As Variant
+    Dim newWs As Worksheet, refVal As Long, bakPath As String
+    Dim lastDay As Long, newName As String, sw As Worksheet, r As Long, aKey As String
+    Dim ok As Boolean, errNum As Long, errDesc As String
+
+    Set lastAnchor = LatestPrimaryDaySheet()
+    If lastAnchor Is Nothing Then Set lastAnchor = LatestDaySheet(99999, False)
+    If lastAnchor Is Nothing Or Not IsDate(lastAnchor.Range("M1").Value) Then
+        MsgBox "No completed day sheet was found to carry forward from.", vbExclamation
+        Exit Sub
+    End If
+
+    prevDt = CDate(lastAnchor.Range("M1").Value)
+    nextDt = DateSerial(Year(prevDt), Month(prevDt) + 1, 1)
+    lastDay = Day(DateSerial(Year(prevDt), Month(prevDt) + 1, 0))
+    If Day(prevDt) <> lastDay Then
+        If MsgBox("The latest day sheet is " & Format$(prevDt, "dd mmm yyyy") & ", which is not the last day of " & Format$(prevDt, "mmmm yyyy") & "." & vbLf & vbLf & _
+                  "Continuing will archive " & Format$(prevDt, "mmmm yyyy") & " and delete every other day sheet, including the earlier days of that month." & vbLf & vbLf & _
+                  "Start " & Format$(nextDt, "mmmm yyyy") & " anyway?", vbYesNo + vbExclamation, "Start New Month") = vbNo Then Exit Sub
+    End If
+
+    newMm = Month(nextDt)
+    newYy = Year(nextDt) Mod 100
+    newSuffix = "-" & Format$(newMm, "00") & "-" & Format$(newYy, "00")
+    anchorName = lastAnchor.name
+    newName = "001" & newSuffix
+
+    If SheetExists(newName) Then
+        MsgBox "Sheet " & newName & " already exists. Nothing was changed.", vbExclamation
+        Exit Sub
+    End If
+
+    If MsgBox("Start new month " & Format$(nextDt, "mmmm yyyy") & " (" & Format$(nextDt, "mm-yy") & ")?" & vbLf & vbLf & _
+              "1. Saves a backup copy of the current month first" & vbLf & _
+              "2. Locks " & anchorName & " and removes older day sheets" & vbLf & _
+              "3. Creates " & newName & " (Day 1 opening stock = physical dip J8/L8)" & vbLf & _
+              "4. Updates BLEND IMPLANT and DIESEL IMPLANT for " & Format$(nextDt, "mmmm yyyy"), _
+              vbYesNo + vbQuestion, "Start New Month") = vbNo Then Exit Sub
+
+    ' 1. Save archive backup if workbook already has a saved path
+    If Len(ThisWorkbook.Path) > 0 Then
+        bakPath = ThisWorkbook.Path & "\Jerera_" & Format$(prevDt, "mm-yy") & "_FINAL_" & Format$(Now, "yyyymmdd_hhnn") & ".xlsm"
+        On Error Resume Next
+        ThisWorkbook.SaveCopyAs bakPath
+        On Error GoTo 0
+    End If
+
+    On Error GoTo CleanUp
+    Application.ScreenUpdating = False
+    Application.DisplayAlerts = False
+
+    ' 2. Lock anchor sheet (final day of old month)
+    If Not IsLockedSheet(lastAnchor) Then
+        If lastAnchor.ProtectContents Then lastAnchor.Unprotect SHEET_PASSWORD
+        SetDayLock lastAnchor, True
+    End If
+
+    ' Freeze the anchor's carry-forward formulas to values before the sheets they
+    ' point at are deleted, otherwise the archived anchor would show #REF!
+    If lastAnchor.ProtectContents Then lastAnchor.Unprotect SHEET_PASSWORD
+    FreezeAnchor lastAnchor
+
+    ' 3. Delete all day sheets except the final anchor sheet
+    For Each ws In ThisWorkbook.Worksheets
+        If IsDaySheet(ws) And ws.name <> anchorName Then
+            toDel.Add ws.name
+        End If
+    Next ws
+    For Each v In toDel
+        ThisWorkbook.Worksheets(CStr(v)).Delete
+    Next v
+
+    ' Clear old _SYNC entries except anchor
+    Set sw = SyncWs()
+    aKey = IsoDate(lastAnchor.Range("M1").Value) & LaneOfSheet(lastAnchor)
+    For r = sw.Cells(sw.Rows.Count, 1).End(xlUp).Row To 2 Step -1
+        If CStr(sw.Cells(r, 1).Value) <> aKey Then sw.Rows(r).Delete
+    Next r
+
+    ' 4. Create Day 1 of the new month (001-MM-YY)
+    refVal = CLng(Val(lastAnchor.Range("N1").Value)) + 1
+    lastAnchor.Copy After:=lastAnchor
+    Set newWs = ActiveSheet
+    newWs.name = newName
+    If IsLockedSheet(newWs) Then ClearDayLock newWs
+    SetDayLock lastAnchor, True
+
+    newWs.Range("C3,C5,C8,C10,D14,E14,J4,L4,J10,L10,D18,D19,C20:C28,F20:F28,N19:N25").ClearContents
+    newWs.Range("M1").Value = nextDt
+    newWs.Range("N1").Value = refVal
+    newWs.Range("D14").Value = lastAnchor.Range("D14").Value
+    newWs.Range("E14").Value = lastAnchor.Range("E14").Value
+
+    ' Pump opening meters carry forward from anchor closing meters
+    newWs.Range("C4").Formula = "='" & anchorName & "'!C3"
+    newWs.Range("C6").Formula = "='" & anchorName & "'!C5"
+    newWs.Range("C9").Formula = "='" & anchorName & "'!C8"
+    newWs.Range("C11").Formula = "='" & anchorName & "'!C10"
+
+    ' DAY-1 RULE: Opening stock = previous month's final PHYSICAL DIP (J8 / L8)
+    newWs.Range("J3").Formula = "='" & anchorName & "'!J8"
+    newWs.Range("L3").Formula = "='" & anchorName & "'!L8"
+
+    ' Reset monthly cumulative variance
+    newWs.Range("J15").Value = 0
+    newWs.Range("J16").Value = 0
+    If Not HasButton(newWs, "btnSendDay") Then AddButtonsTo newWs
+
+    ' 5. Rebuild BLEND IMPLANT & DIESEL IMPLANT for the new month
+    RebuildImplantSheet "BLEND IMPLANT", "BLEND", nextDt, anchorName, "J8"
+    RebuildImplantSheet "DIESEL IMPLANT", "DIESEL", nextDt, anchorName, "L8"
+
+    ok = True
+
+CleanUp:
+    If Not ok Then
+        errNum = Err.Number
+        errDesc = Err.Description
+    End If
+    On Error Resume Next
+    Application.DisplayAlerts = True
+    Application.ScreenUpdating = True
+    Application.Calculate
+    On Error GoTo 0
+    If Not ok Then
+        MsgBox "Start New Month stopped on an error:" & vbLf & errDesc & " (" & errNum & ")" & vbLf & vbLf & _
+               "Check the workbook before running it again.", vbCritical, "Start New Month"
+        Exit Sub
+    End If
+
+    newWs.Activate
+
+    MsgBox "New month " & Format$(nextDt, "mmmm yyyy") & " is ready!" & vbLf & _
+           "Created " & newName & " (Opening Stock linked to " & anchorName & " physical dip)." & _
+           IIf(Len(bakPath) > 0, vbLf & vbLf & "Backup saved to:" & vbLf & bakPath, ""), vbInformation
+End Sub
+
+' newest day sheet on the primary lane (no lane letter like B/C/D)
+Private Function LatestPrimaryDaySheet() As Worksheet
+    Dim ws As Worksheet, r As Long, k As Long, best As Long
+    best = -1
+    For Each ws In ThisWorkbook.Worksheets
+        If IsDaySheet(ws) Then
+            If LaneOfSheet(ws) = "" Then
+                r = CLng(Left$(ws.name, 3))
+                k = r * 100
+                If k > best Then
+                    best = k
+                    Set LatestPrimaryDaySheet = ws
+                End If
+            End If
+        End If
+    Next ws
+End Function
+
+' turn the anchor's carry-forward formulas into plain values (sheet must be unprotected)
+Private Sub FreezeAnchor(ByVal ws As Worksheet)
+    Dim c As Range, addrs As Variant, i As Long
+    addrs = Array("C4", "C6", "C9", "C11", "J3", "L3", "J15", "J16")
+    Application.Calculate
+    For i = 0 To UBound(addrs)
+        Set c = ws.Range(CStr(addrs(i)))
+        If c.HasFormula Then c.Value = c.Value
+    Next i
+End Sub
+
+Private Sub RebuildImplantSheet(ByVal shName As String, ByVal prodLabel As String, ByVal firstDt As Date, _
+                                ByVal anchorName As String, ByVal dipCell As String)
+    Dim ws As Worksheet, daysInMo As Long, endDt As Date, r As Long, d As Long
+    Dim sName As String, curDt As Date, lastDataRow As Long, totRow As Long
+    Dim recCol As String, salesCol As String, prot As Boolean
+
+    If Not SheetExists(shName) Then Exit Sub
+    Set ws = ThisWorkbook.Worksheets(shName)
+    prot = ws.ProtectContents
+    If prot Then ws.Unprotect SHEET_PASSWORD
+
+    On Error GoTo Fail
+
+    daysInMo = Day(DateSerial(Year(firstDt), Month(firstDt) + 1, 0))
+    endDt = DateSerial(Year(firstDt), Month(firstDt), daysInMo)
+
+    If UCase$(prodLabel) = "BLEND" Then
+        recCol = "J4": salesCol = "D13"
+    Else
+        recCol = "L4": salesCol = "E13"
+    End If
+
+    ' Header month-ending date (H3)
+    ws.Range("H3").Value = endDt
+
+    ' Row 6: previous month closing physical dip anchor
+    ws.Range("A6").Value = firstDt - 1
+    ws.Range("D6").Formula = "='" & anchorName & "'!" & dipCell
+
+    ' Clear old daily + totals rows from row 7 downward
+    ws.Range("A7:J50").ClearContents
+
+    For d = 1 To daysInMo
+        r = 6 + d
+        curDt = DateSerial(Year(firstDt), Month(firstDt), d)
+        sName = Format$(d, "000") & "-" & Format$(firstDt, "mm-yy")
+
+        ws.Cells(r, "A").Value = curDt
+        ws.Cells(r, "B").Formula = "=D" & (r - 1)
+        ws.Cells(r, "C").Formula = "=IFERROR('" & sName & "'!" & recCol & ",0)"
+        ws.Cells(r, "D").Formula = "=IFERROR('" & sName & "'!" & dipCell & ",0)"
+        ws.Cells(r, "E").Formula = "=IF(D" & r & "=0,0,B" & r & "+C" & r & "-D" & r & ")"
+        If d = 1 Then
+            ws.Cells(r, "F").Formula = "=E" & r
+        Else
+            ws.Cells(r, "F").Formula = "=F" & (r - 1) & "+E" & r
+        End If
+        ws.Cells(r, "G").Formula = "=IFERROR('" & sName & "'!" & salesCol & ",0)"
+        ws.Cells(r, "H").Formula = "=IF(D" & r & "=0,0,G" & r & "-E" & r & ")"
+        If d = 1 Then
+            ws.Cells(r, "I").Formula = "=H" & r
+        Else
+            ws.Cells(r, "I").Formula = "=I" & (r - 1) & "+H" & r
+        End If
+        ws.Cells(r, "J").Value = sName
+    Next d
+
+    lastDataRow = 6 + daysInMo
+    totRow = lastDataRow + 1
+
+    ws.Cells(totRow, "A").Value = "Totals"
+    ws.Cells(totRow, "C").Formula = "=SUM(C7:C" & lastDataRow & ")"
+    ws.Cells(totRow, "G").Formula = "=SUM(G7:G" & lastDataRow & ")"
+    ws.Cells(totRow, "H").Formula = "=SUM(H7:H" & lastDataRow & ")"
+    ws.Cells(totRow, "I").Formula = "=IFERROR(H" & totRow & "/G" & totRow & ",0)"
+
+    ws.Cells(totRow + 2, "A").Value = "TOTAL  VARIANCE (IN LITRES)        :"
+    ws.Cells(totRow + 2, "C").Formula = "=H" & totRow
+    ws.Cells(totRow + 3, "A").Value = "PERCENTAGE VARIANCE           :"
+    ws.Cells(totRow + 3, "C").Formula = "=I" & totRow
+    ws.Cells(totRow + 4, "A").Value = "SITE MANAGER/SUPERVISOR :"
+    ws.Cells(totRow + 4, "C").Value = "A.CHIBWE"
+    ws.Cells(totRow + 4, "E").Value = "DATE :"
+    ws.Cells(totRow + 4, "F").Value = endDt
+
+    If prot Then ws.Protect SHEET_PASSWORD
+    Exit Sub
+Fail:
+    If prot Then ws.Protect SHEET_PASSWORD
+    Err.Raise Err.Number, , Err.Description
+End Sub
