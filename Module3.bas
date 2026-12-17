@@ -407,8 +407,10 @@ End Function
 Private Sub FillDay(ByVal ws As Worksheet, ByVal d As Object, ByVal ref As Long, ByVal dt As Date, _
                     ByVal prev As Worksheet, ByVal hard As Boolean)
     Dim i As Long, r As Long, keys As Variant, addrs As Variant, ends As Variant
-    Dim k As String, nm As String, val1 As Double, same As Boolean
+    Dim k As String, nm As String, val1 As Double, lane As String
+    Dim prevCellB As String, prevCellD As String
 
+    lane = LaneOfSheet(ws)
     ws.Range("M1").Value = dt
     ws.Range("N1").Value = ref
     ws.Range("C3,C5,C8,C10,J4,L4,J10,L10,D18,D19,N19:N25,C20:C28,F20:F28").ClearContents
@@ -455,11 +457,20 @@ Private Sub FillDay(ByVal ws As Worksheet, ByVal d As Object, ByVal ref As Long,
         End If
     Next i
 
-    ' opening stock in litres (J3 blend, L3 diesel)
-    OpeningStock ws.Range("J3"), d, "openB", "odB", "petrol tank", 977, prev, "J7", hard
-    OpeningStock ws.Range("L3"), d, "openD", "odD", "diesel tank", 233, prev, "L7", hard
+    ' Day 1 of month (primary lane) uses previous shift's Physical Dip (J8/L8); Day 2+ uses Book Stock (J7/L7)
+    If Day(dt) = 1 And lane = "" Then
+        prevCellB = "J8"
+        prevCellD = "L8"
+    Else
+        prevCellB = "J7"
+        prevCellD = "L7"
+    End If
 
-        If Not prev Is Nothing Then
+    ' opening stock in litres (J3 blend, L3 diesel)
+    OpeningStock ws.Range("J3"), d, "openB", "odB", "petrol tank", 977, prev, prevCellB, hard
+    OpeningStock ws.Range("L3"), d, "openD", "odD", "diesel tank", 233, prev, prevCellD, hard
+
+    If Not prev Is Nothing Then
         If Year(prev.Range("M1").Value) = Year(dt) And Month(prev.Range("M1").Value) = Month(dt) Then
             ws.Range("J15").Formula = "='" & prev.name & "'!M15"
             ws.Range("J16").Formula = "='" & prev.name & "'!M16"
@@ -484,12 +495,10 @@ Private Sub OpeningStock(ByVal c As Range, ByVal d As Object, ByVal litKey As St
     End If
     If have Then
         SetIfDifferent c, v, hard
-    ElseIf hard Then
-        v = 0
-        If Not prev Is Nothing Then
-            If NumOK(prev.Range(prevCell).Value) Then v = prev.Range(prevCell).Value
-        End If
-        c.Value = v
+    ElseIf Not prev Is Nothing Then
+        c.Formula = "='" & prev.name & "'!" & prevCell
+    Else
+        c.Value = 0
     End If
 End Sub
 
