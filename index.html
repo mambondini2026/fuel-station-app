@@ -37,7 +37,7 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);bord
 <div id=rep><textarea id=rt></textarea><div class=row><button class=p data-a=copy>Copy</button><button class=p data-a=wa>WhatsApp</button><button data-a=close>Close</button></div></div>
 <div id=toast class=toast></div>
 <script>
-const APP_VERSION='v2.6';
+const APP_VERSION='v2.7';
 const DDMAX=9;
 const ddN=(d,i)=>has(d&&d['dd'+i+'n'])?String(d['dd'+i+'n']):(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].n)?String(d.dd[i-1].n):'');
 const ddA=(d,i)=>has(d&&d['dd'+i+'a'])?d['dd'+i+'a']:(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].a)?d.dd[i-1].a:'');
@@ -64,11 +64,12 @@ function calc(days,k){
  r.dipLB=interp(PET,d.dipB);r.dipLD=interp(DSL,d.dipD);
  r.varB=r.dipLB===null?null:r.dipLB-r.bookB;r.varD=r.dipLD===null?null:r.dipLD-r.bookD;
  const s=P&&P.month===r.month;r.bfB=s?P.cumB:0;r.bfD=s?P.cumD:0;r.cumB=r.bfB+r.bl;r.cumD=r.bfD+r.dl;return r}
-function rep(st,r,d){const t=v=>(v||0).toFixed(2);
- let s=`*Sales for: ${baseDate(r.k).slice(8)}/${baseDate(r.k).slice(5,7)}/${baseDate(r.k).slice(2,4)}*\n\n*${st}*\n\n*Driveway Ref:* ${r.no}\n\n*Product prices*\nBlend: $${t(r.pb)}\nDiesel: $${t(r.pd)}\n\n*Product receipts (Ltrs)*\nBlend: ${t(r.recB)} \nDiesel: ${t(r.recD)} \n\n*Product sales (Ltrs)*\nBlend: ${f2(r.bl)} \nDiesel: ${f2(r.dl)} `;
- const ddLines=[];for(let i=1;i<=DDMAX;i++){const nm=ddN(d,i),raw=ddA(d,i);if(has(nm)&&String(nm).trim()!==''&&n(raw)!==0)ddLines.push(`${nm}: $${f2(n(raw))}`)}
+function fmtWaNum(n,maxDec=2){const p=Math.pow(10,maxDec),rounded=Math.round(Number(n||0)*p)/p;if(Math.abs(rounded-Math.round(rounded))<1e-9)return String(Math.round(rounded));if(maxDec===1)return rounded.toFixed(1);return rounded.toFixed(2)}
+function rep(st,r,d){
+ let s=`*Sales for: ${baseDate(r.k).slice(8)}/${baseDate(r.k).slice(5,7)}/${baseDate(r.k).slice(2,4)}*\n\n*${st}*\n\n*Driveway Ref:* ${r.no}\n\n*Product prices*\nBlend: $${n(r.pb).toFixed(2)}\nDiesel: $${n(r.pd).toFixed(2)}\n\n*Product receipts (Ltrs)*\nBlend: ${fmtWaNum(r.recB,2)} \nDiesel: ${fmtWaNum(r.recD,2)} \n\n*Product sales (Ltrs)*\nBlend: ${fmtWaNum(r.bl,2)} \nDiesel: ${fmtWaNum(r.dl,2)} `;
+ const ddLines=[];for(let i=1;i<=DDMAX;i++){const nm=ddN(d,i),raw=ddA(d,i);if(has(nm)&&String(nm).trim()!==''&&n(raw)!==0)ddLines.push(`${nm}: $${fmtWaNum(raw,2)}`)}
  if(ddLines.length)s+=`\n\n*DRAWDOWNS*\n`+ddLines.join('\n');
- return s+`\n\n*BANKING (USD):* $${f0(r.bank)}\n\n*Pump readings*\nBlend A: ${t(r.en.bA)}\nBlend B: ${t(r.en.bB)}\n\nDiesel A: ${t(r.en.dA)}\nDiesel B: ${t(r.en.dB)}\n\n*Product dips (Ltrs)*\nBlend (12.5K): ${t(r.dipLB)}\nDiesel (25K): ${t(r.dipLD)}\n\n*Dips in cm*\nBlend: ${n(d.dipB).toFixed(0)}\nDiesel: ${n(d.dipD).toFixed(1)}\n\n*Tank variances (Ltrs)*\nBlend: ${t(r.varB)} \nDiesel: ${t(r.varD)} `}
+ return s+`\n\n*BANKING (USD):* $${fmtWaNum(r.bank,2)}\n\n*Pump readings*\nBlend A: ${fmtWaNum(r.en.bA,2)}\nBlend B: ${fmtWaNum(r.en.bB,2)}\n\nDiesel A: ${fmtWaNum(r.en.dA,2)}\nDiesel B: ${fmtWaNum(r.en.dB,2)}\n\n*Product dips (Ltrs)*\nBlend (12.5K): ${fmtWaNum(r.dipLB,2)}\nDiesel (25K): ${fmtWaNum(r.dipLD,2)}\n\n*Dips in cm*\nBlend: ${fmtWaNum(d.dipB,0)}\nDiesel: ${fmtWaNum(d.dipD,1)}\n\n*Tank variances (Ltrs)*\nBlend: ${fmtWaNum(r.varB,2)} \nDiesel: ${fmtWaNum(r.varD,2)} `}
 function implant(days,mo,pr){const B=pr=='B';let prev=null,cum=0;const rows=[],T={q:0,s:0,v:0};
  Object.keys(days).filter(x=>x.startsWith(mo)).sort().forEach(k=>{const r=calc(days,k),o=prev===null?(B?r.openB:r.openD):prev,q=B?r.recB:r.recD,c=B?r.dipLB:r.dipLD,s=B?r.bl:r.dl;
   if(c===null){rows.push({k,o,q,s});return}const t=o+q-c,v=s-t;cum+=v;T.q+=q;T.s+=s;T.v+=v;rows.push({k,o,q,c,t,s,v,cum});prev=c});return{rows,T}}

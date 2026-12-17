@@ -6,7 +6,7 @@
 - **Main App File:** `index.html` (offline-first single-file vanilla HTML5/CSS3/JS PWA used on Pixel 7 Pro)
 - **Local Backup File:** `fuel-station-app.html` in `C:\Users\ideapad GAMING\Desktop\deepseek web app`
 - **Workflow Rule:** Discuss and plan features before editing code. Whenever `index.html` is updated, keep it as a self-contained single-file PWA and push changes to `origin main`.
-- **Versioning Rule:** `APP_VERSION` near the top of the `<script>` block in `index.html` (currently `'v2.6'`) drives the visible Data-tab `App Version` label and the Service Worker cache name (`'jerera-fuel-' + APP_VERSION`). Bump `APP_VERSION` on every future edit to `index.html` before pushing to `origin main` so mobile offline shells invalidate reliably.
+- **Versioning Rule:** `APP_VERSION` near the top of the `<script>` block in `index.html` (currently `'v2.7'`) drives the visible Data-tab `App Version` label and the Service Worker cache name (`'jerera-fuel-' + APP_VERSION`). Bump `APP_VERSION` on every future edit to `index.html` before pushing to `origin main` so mobile offline shells invalidate reliably.
 
 ## 2. Backend, Sync Stack & Security Rules
 - **Cloud Backend:** Google Sheets (`Days` tab) + Google Apps Script Web App (`Code.gs` `/exec`). **Do NOT migrate to Supabase.**
