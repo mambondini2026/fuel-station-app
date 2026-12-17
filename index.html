@@ -37,7 +37,7 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);bord
 <div id=rep><textarea id=rt></textarea><div class=row><button class=p data-a=copy>Copy</button><button class=p data-a=wa>WhatsApp</button><button data-a=close>Close</button></div></div>
 <div id=toast class=toast></div>
 <script>
-const APP_VERSION='v2.7';
+const APP_VERSION='v2.8';
 const DDMAX=9;
 const ddN=(d,i)=>has(d&&d['dd'+i+'n'])?String(d['dd'+i+'n']):(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].n)?String(d.dd[i-1].n):'');
 const ddA=(d,i)=>has(d&&d['dd'+i+'a'])?d['dd'+i+'a']:(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].a)?d.dd[i-1].a:'');
@@ -59,7 +59,8 @@ function calc(days,k){
  for(let i=1;i<=DDMAX;i++){const nm=ddN(d,i),raw=ddA(d,i),av=Number(raw||0);r.dd+=isNaN(av)?0:av;if(has(nm)&&n(raw)!==0)r.rows.push({n:nm,a:raw})}
  r.tests=n(d.tb)*r.pb+n(d.td)*r.pd;
  r.out=r.tests+r.dd;r.bank=r.cash-r.out;r.cnt=DEN.reduce((s,m)=>s+m*n((d.cc||{})[m]),0);r.over=r.cnt-r.bank;
- const oB=has(d.openB)?n(d.openB):has(d.odB)?interp(PET,d.odB):null,oD=has(d.openD)?n(d.openD):has(d.odD)?interp(DSL,d.odD):null;r.openB=oB!==null?oB:(P?P.bookB:0);r.openD=oD!==null?oD:(P?P.bookD:0);r.recB=n(d.rb);r.recD=n(d.rd);
+ const day1=laneOf(k)==='A'&&baseDate(k).slice(8)==='01',pd=p?(days[p]||{}):{},prevDipB=P?(P.dipLB!==null?P.dipLB:(has(pd.odB)?interp(PET,pd.odB):null)):null,prevDipD=P?(P.dipLD!==null?P.dipLD:(has(pd.odD)?interp(DSL,pd.odD):null)):null;
+ const oB=has(d.openB)?n(d.openB):has(d.odB)?interp(PET,d.odB):null,oD=has(d.openD)?n(d.openD):has(d.odD)?interp(DSL,d.odD):null;r.openB=oB!==null?oB:(P?(day1&&prevDipB!==null?prevDipB:P.bookB):0);r.openD=oD!==null?oD:(P?(day1&&prevDipD!==null?prevDipD:P.bookD):0);r.recB=n(d.rb);r.recD=n(d.rd);
  r.bookB=r.openB+r.recB-r.bl;r.bookD=r.openD+r.recD-r.dl;
  r.dipLB=interp(PET,d.dipB);r.dipLD=interp(DSL,d.dipD);
  r.varB=r.dipLB===null?null:r.dipLB-r.bookB;r.varD=r.dipLD===null?null:r.dipLD-r.bookD;

@@ -6,7 +6,7 @@
 - **Main App File:** `index.html` (offline-first single-file vanilla HTML5/CSS3/JS PWA used on Pixel 7 Pro)
 - **Local Backup File:** `fuel-station-app.html` in `C:\Users\ideapad GAMING\Desktop\deepseek web app`
 - **Workflow Rule:** Discuss and plan features before editing code. Whenever `index.html` is updated, keep it as a self-contained single-file PWA and push changes to `origin main`.
-- **Versioning Rule:** `APP_VERSION` near the top of the `<script>` block in `index.html` (currently `'v2.7'`) drives the visible Data-tab `App Version` label and the Service Worker cache name (`'jerera-fuel-' + APP_VERSION`). Bump `APP_VERSION` on every future edit to `index.html` before pushing to `origin main` so mobile offline shells invalidate reliably.
+- **Versioning Rule:** `APP_VERSION` near the top of the `<script>` block in `index.html` (currently `'v2.8'`) drives the visible Data-tab `App Version` label and the Service Worker cache name (`'jerera-fuel-' + APP_VERSION`). Bump `APP_VERSION` on every future edit to `index.html` before pushing to `origin main` so mobile offline shells invalidate reliably.
 
 ## 2. Backend, Sync Stack & Security Rules
 - **Cloud Backend:** Google Sheets (`Days` tab) + Google Apps Script Web App (`Code.gs` `/exec`). **Do NOT migrate to Supabase.**
@@ -37,6 +37,7 @@ Exact `COLS` array order expected by `Code.gs` (Version 3):
 - **Mistake Protection:** Flags closing readings red and warns if `Closing < Start` (negative litres) or if Over/Under cash variance exceeds `$25`.
 - **WhatsApp Report Import & Export:** Parses and generates the station's standardized `*Sales for: DD/MM/YY*` report (Driveway Ref, Product prices, Receipts, Sales, Drawdowns, Banking USD, Pump readings, Product dips in Ltrs & cm/mm, Tank variances).
 - **Implant Loss / Stock Control:** Tracks `Opening Dip + Receipts - Sales = Book Stock` vs. `Product Dip` to compute daily and cumulative litre/percentage variances for Blend and Diesel.
+- **Month-Start Day-1 Physical Dip Rule:** On Day 1 of any month on the primary lane (`YYYY-MM-01`, lane A), empty opening stock fields carry forward the previous shift's physical closing dip in litres (`dipB`/`dipD` via the tank strapping tables, falling back to `odB`/`odD` if stored) instead of the previous closing book stock, and monthly cumulative figures reset to `0`. Day 2 onwards and same-day lane B/C/D splits carry forward closing book stock normally. An explicit saved `openB`/`openD` or `odB`/`odD` (including Excel-imported values) still overrides the carry-forward.
 - **Offline PWA:** Service Worker offline shell cache, inline SVG fuel-pump icon, single-day lock, and bulk `🔒 Lock all unlocked days`.
 
 ## Related Reference Documents
