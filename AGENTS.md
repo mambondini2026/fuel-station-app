@@ -12,6 +12,7 @@
 - **Cloud Backend:** Google Sheets (`Days` tab) + Google Apps Script Web App (`Code.gs` `/exec`). **Do NOT migrate to Supabase.**
 - **Apps Script Backend File:** `Code.gs` in the repository root is the Apps Script source (paste into the Google Sheet's Extensions > Apps Script editor and redeploy after edits). `SECRET` stays blank in the repo for security; the real key lives only in the deployed script and the user's local app/Excel settings.
 - **Desktop Integration:** Macro-enabled Excel workbook (`master.xlsm` / `Module3` VBA) pulls and pushes daily sheets (`NNN-MM-YY`) via JSON `fetch`.
+- **VBA Reference File:** `Module3.bas` in the repository root is the clean VBA sync reference/source for `master.xlsm`; its `CLOUD_URL`, `CLOUD_KEY`, and `SHEET_PASSWORD` constants are intentionally left blank (fill them only in the local workbook's VBA editor, never commit them).
 - **Security Rule:** NEVER hardcode the Google Apps Script Web App URL or secret key inside `index.html` or any committed file (the GitHub repository is public). The user enters `{ url, key }` manually in the app's Data/Settings UI, stored locally in `localStorage` under `fuelsync1` (`{ url, key, last, lastAt }`).
 - **Excel Source Protection:** Rows where `source === 'excel'` originate from `master.xlsm` and must never be overwritten by automatic background phone syncs unless the user explicitly triggers a manual force-sync.
 
