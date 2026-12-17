@@ -307,7 +307,7 @@ End Function
 Private Function ApplyOne(ByVal d As Object, ByRef notes As String) As Long
     Dim dstr As String, baseD As String, dt As Date, ref As Long, dayNum As Long, lane As String, nm As String, ws As Worksheet
     Dim stamp As Double, st0 As Double, sig0 As String, hasRec As Boolean, isNew As Boolean
-    Dim tpl As Worksheet, prev As Worksheet, last As Worksheet, hard As Boolean
+    Dim tpl As Worksheet, prev As Worksheet, last As Worksheet, hard As Boolean, firstWs As Worksheet
     Dim prot As Boolean, changedHere As Boolean, cloudLocked As Boolean
 
         dstr = CStr(Gv(d, "date"))
@@ -316,6 +316,14 @@ Private Function ApplyOne(ByVal d As Object, ByRef notes As String) As Long
     If Not (baseD Like "####-##-##") Then Exit Function
     dt = DateSerial(CInt(Left$(baseD, 4)), CInt(Mid$(baseD, 6, 2)), CInt(Right$(baseD, 2)))
     dayNum = Day(dt)
+
+    ' month-scope guard: never pull cloud days older than the earliest day sheet here
+    Set firstWs = EarliestDaySheet()
+    If Not firstWs Is Nothing Then
+        If IsDate(firstWs.Range("M1").Value) Then
+            If DateValue(dt) < DateValue(firstWs.Range("M1").Value) Then Exit Function
+        End If
+    End If
 
     If CStr(Gv(d, "deleted")) = "1" Then
         nm = SheetNameFor(dayNum, dt, lane)
@@ -1409,6 +1417,24 @@ Private Function LatestPrimaryDaySheet() As Worksheet
                 If k > best Then
                     best = k
                     Set LatestPrimaryDaySheet = ws
+                End If
+            End If
+        End If
+    Next ws
+End Function
+
+' earliest day sheet by its M1 date, any lane
+Private Function EarliestDaySheet() As Worksheet
+    Dim ws As Worksheet, curDt As Date, bestDt As Date, have As Boolean
+
+    For Each ws In ThisWorkbook.Worksheets
+        If IsDaySheet(ws) Then
+            If IsDate(ws.Range("M1").Value) Then
+                curDt = DateValue(ws.Range("M1").Value)
+                If (Not have) Or curDt < bestDt Then
+                    bestDt = curDt
+                    Set EarliestDaySheet = ws
+                    have = True
                 End If
             End If
         End If
