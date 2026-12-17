@@ -582,13 +582,13 @@ Private Function HasButton(ByVal ws As Worksheet, ByVal nm As String) As Boolean
     HasButton = Not b Is Nothing
 End Function
 
-' puts the seven buttons in columns P-Q at the top of a day sheet (they do not print)
+' puts the eight buttons in columns P-Q at the top of a day sheet (they do not print)
 Private Function AddButtonsTo(ByVal ws As Worksheet) As Boolean
     Dim prot As Boolean, b As Object, l As Double, tp As Double, nm As Variant
     prot = ws.ProtectContents
     On Error GoTo Done
     If prot Then ws.Unprotect SHEET_PASSWORD
-    For Each nm In Array("btnSendDay", "btnSendAll", "btnGetDays", "btnLock", "btnDelDay", "btnNewDay", "btnImport")
+    For Each nm In Array("btnSendDay", "btnSendAll", "btnGetDays", "btnLock", "btnDelDay", "btnNewDay", "btnImport", "btnNewMonth")
         If HasButton(ws, CStr(nm)) Then ws.Buttons(CStr(nm)).Delete
     Next nm
     l = ws.Range("P1").Left + 4
@@ -627,6 +627,11 @@ Private Function AddButtonsTo(ByVal ws As Worksheet) As Boolean
     b.name = "btnImport"
     b.Caption = "Import WhatsApp"
     b.OnAction = "ImportWhatsApp"
+    b.PrintObject = False
+    Set b = ws.Buttons.Add(l, tp + 224, 150, 26)
+    b.name = "btnNewMonth"
+    b.Caption = "Start new month"
+    b.OnAction = "StartNewMonth"
     b.PrintObject = False
     AddButtonsTo = True
 Done:
