@@ -42,3 +42,7 @@ Exact `COLS` array order expected by `Code.gs` (Version 3):
 
 ## Related Reference Documents
 - `CONTEXT.md` and `SYSTEM_REFERENCE.md` contain the deeper technical/debugging reference for sync internals, Apps Script behavior, and Excel VBA macros.
+
+## Project Skills
+- `.opencode/skills/fuel-sync-guardrails` — active project skill: sync architecture, secret scrubbing, Google Sheets schema, and Excel Source Protection guardrails.
+- `.opencode/skills/pwa-cache-bump` — active project skill: `APP_VERSION` / Service Worker cache bump checklist for every `index.html` edit.
