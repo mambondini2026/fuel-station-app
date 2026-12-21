@@ -81,6 +81,20 @@ header.day-head button{min-width:0;font-size:16px}
 .wa-body{padding:0 10px 10px}
 .wa-body[hidden]{display:none}
 .wa-bubble{background:#E7FFDB;color:#111B21;border:1px solid #c7ebbb;border-radius:12px;border-top-left-radius:4px;padding:10px 12px;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.fold-card{margin-top:10px;background:var(--c);border:1px solid var(--b);border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.fold-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:6px 10px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.fold-title{display:flex;align-items:center;gap:6px;min-width:0;font-size:14px;font-weight:700;color:var(--t)}
+.fold-title .ic{width:26px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex:0 0 auto}
+.fold-card.fuel .ic{background:#e3f4ea;color:#0b6b3a}
+.fold-card.cash .ic{background:#fbf0e2;color:#b7791f}
+@media(prefers-color-scheme:dark){.fold-card.fuel .ic{background:#123c28;color:#3ecf8e}.fold-card.cash .ic{background:#3a2c14;color:#f0b429}}
+.fold-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fold-chev{display:inline-block;font-size:13px;color:var(--m);transition:transform .18s;flex:0 0 auto}
+.fold-card.collapsed .fold-chev{transform:rotate(-90deg)}
+.fold-pill{flex:0 0 auto}
+.fold-body{padding:0 10px 10px}
+.fold-body[hidden]{display:none}
+.fold-body .hint{margin-top:6px}
 .hero-foot:empty{display:none}
 .hero-foot{margin-top:8px}
 .jump-chip{width:100%;min-height:var(--tap);padding:6px 10px;font-size:13px;font-weight:700;color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:10px}
@@ -194,7 +208,7 @@ select{min-height:var(--tap);width:100%;font:inherit;font-size:16px;padding:8px;
 <div id=rep><textarea id=rt></textarea><div class=row><button class=p data-a=copy>Copy</button><button class=p data-a=wa>WhatsApp</button><button data-a=close>Close</button></div></div>
 <div id=toast class=toast></div>
 <script>
-const APP_VERSION='v3.0';
+const APP_VERSION='v3.1';
 const DDMAX=9;
 const ddN=(d,i)=>has(d&&d['dd'+i+'n'])?String(d['dd'+i+'n']):(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].n)?String(d.dd[i-1].n):'');
 const ddA=(d,i)=>has(d&&d['dd'+i+'a'])?d['dd'+i+'a']:(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].a)?d.dd[i-1].a:'');
@@ -361,6 +375,13 @@ const $=s=>document.querySelector(s),save=()=>{try{localStorage.setItem(KEY,JSON
 let WA_OPEN=true;try{const v=localStorage.getItem('waReportOpen1');if(v!==null)WA_OPEN=v!=='0'}catch(e){}
 function setWaOpen(open){WA_OPEN=!!open;try{localStorage.setItem('waReportOpen1',WA_OPEN?'1':'0')}catch(e){}const card=$('#waCard');if(card)card.classList.toggle('collapsed',!WA_OPEN);const body=$('#waBody');if(body)body.hidden=!WA_OPEN;const head=$('#waHead');if(head)head.setAttribute('aria-expanded',WA_OPEN?'true':'false')}
 function toggleWaReport(){setWaOpen(!WA_OPEN)}
+let SR_OPEN=false;try{const v=localStorage.getItem('startReadingsOpen1');if(v!==null)SR_OPEN=v==='1'}catch(e){}
+let DD_OPEN=true;try{const v=localStorage.getItem('drawdownsOpen1');if(v!==null)DD_OPEN=v!=='0'}catch(e){}
+function setFoldState(cardSel,bodySel,headSel,open){const card=$(cardSel);if(card)card.classList.toggle('collapsed',!open);const body=$(bodySel);if(body)body.hidden=!open;const head=$(headSel);if(head)head.setAttribute('aria-expanded',open?'true':'false')}
+function setSrOpen(open){SR_OPEN=!!open;try{localStorage.setItem('startReadingsOpen1',SR_OPEN?'1':'0')}catch(e){}setFoldState('#srCard','#srBody','#srHead',SR_OPEN)}
+function toggleSr(){setSrOpen(!SR_OPEN)}
+function setDdOpen(open){DD_OPEN=!!open;try{localStorage.setItem('drawdownsOpen1',DD_OPEN?'1':'0')}catch(e){}setFoldState('#ddCard','#ddBody','#ddHead',DD_OPEN)}
+function toggleDd(){setDdOpen(!DD_OPEN)}
 const lanesOf=k=>Object.keys(S.days).filter(x=>baseDate(x)===baseDate(k)).sort();const shift=(k,i)=>{const d=new Date(baseDate(k)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10)};const nextKey=k=>{const l=lanesOf(k),i=l.indexOf(k);return i>=0&&i<l.length-1?l[i+1]:shift(k,1)};const prevKey=k=>{const l=lanesOf(k),i=l.indexOf(k);if(i>0)return l[i-1];const p=shift(k,-1),pl=lanesOf(p);return pl.length?pl[pl.length-1]:p};
 const cl=v=>v<0?' class=neg':'';const dow=k=>{const d=new Date(k+'T00:00:00Z');return ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getUTCDay()]+' · '+d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]};
 const escAttr=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -409,7 +430,13 @@ function renderDay(){
  if(xl)h+=`<div class="protect"><b>📊 Excel Protected</b><div class="hint">This day was written from Excel. Editing is disabled to protect the sheet data.</div><div class="row"><button type=button data-a="overrideexcel">Override Excel</button></div></div>`;
  if(lk)h+=`<div class="card">🔒 This day is locked. Unlock it to make changes.</div>`;
  h+=`<h3 class=ref><span class=ic>🔢</span>Driveway ref</h3><div class=g>${I('ref','Driveway ref',d.ref,r.no)}</div>
- <h3 class=fuel><span class=ic>⛽</span>Start readings</h3><div class=g>${I('sbA','Blend A start',d.sbA,r.st.bA)}${I('sbB','Blend B start',d.sbB,r.st.bB)}${I('sdA','Diesel A start',d.sdA,r.st.dA)}${I('sdB','Diesel B start',d.sdB,r.st.dB)}</div><p class=hint>Leave empty to carry on from the previous day's closing reading.</p>`;
+ <div class="fold-card fuel${SR_OPEN?'':' collapsed'}" id="srCard">
+   <div class="fold-head" id="srHead" role="button" tabindex="0" aria-expanded="${SR_OPEN?'true':'false'}" aria-controls="srBody">
+     <div class="fold-title"><span class="ic">⛽</span><span class="fold-name">Start Readings</span><span class="fold-chev" aria-hidden="true">▾</span></div>
+     <span class="sbadge fold-pill" id="srPill"></span>
+   </div>
+   <div class="fold-body" id="srBody"${SR_OPEN?'':' hidden'}><div class=g>${I('sbA','Blend A start',d.sbA,r.st.bA)}${I('sbB','Blend B start',d.sbB,r.st.bB)}${I('sdA','Diesel A start',d.sdA,r.st.dA)}${I('sdB','Diesel B start',d.sdB,r.st.dB)}</div><p class=hint>Leave empty to carry on from the previous day's closing reading.</p></div>
+ </div>`;
  if(day1){
    const day1Msg=pkey?"Day 1 of the month starts from the previous shift's physical tank dip, not closing book stock.":(has(d.openB)||has(d.openD)||has(d.odB)||has(d.odD)?'First saved day — using the explicit opening dip or stock you entered below.':'No previous shift found — enter the opening dip or stock below.');
    h+=`<div class="day1-note" role="note"><b>📅 Day 1 physical dip carry-forward</b><div class="day1-grid"><div class="day1-chip"><span>Blend opening</span><b class="num">${f2(r.openB)} L</b><small>${srcB}</small></div><div class="day1-chip"><span>Diesel opening</span><b class="num">${f2(r.openD)} L</b><small>${srcD}</small></div></div><div class="hint">${day1Msg}</div></div>`;
@@ -417,7 +444,14 @@ function renderDay(){
  h+=`<details class="disclose"${day1?' open':''}><summary><span>Opening stock${day1?'':' override'}</span><span class="num open-summary" id="openSummary">Blend ${f2(r.openB)} L · Diesel ${f2(r.openD)} L</span></summary><div class="disclose-body"><div class=g>${I('odB','Opening dip blend (mm)',d.odB)}${I('odD','Opening dip diesel (cm)',d.odD)}${I('openB','or opening stock blend (L)',d.openB,Math.round(r.openB*100)/100)}${I('openD','or opening stock diesel (L)',d.openD,Math.round(r.openD*100)/100)}</div><p class=hint>Leave empty to carry on from the previous day${day1?'; Day 1 uses the previous physical dip':''}.</p></div></details>
  <h3 class=fuel><span class=ic>⛽</span>Pump readings</h3><div class=g>${M('bA','Blend A')}${M('bB','Blend B')}${M('dA','Diesel A')}${M('dB','Diesel B')}</div>
  <h3 class=stock><span class=ic>💰</span>Prices &amp; stock</h3><div class=g>${I('pb','Blend price',d.pb,r.pb)}${I('pd','Diesel price',d.pd,r.pd)}${I('rb','Blend receipts (L)',d.rb)}${I('rd','Diesel receipts (L)',d.rd)}${I('dipB','Blend dip (mm)',d.dipB)}${I('dipD','Diesel dip (cm)',d.dipD)}${I('tb','Petrol pump test (L)',d.tb)}${I('td','Diesel pump test (L)',d.td)}</div>
- <h3 class=cash><span class=ic>💸</span>Drawdowns <span class="hcount num" id="ddCount"></span></h3><div class="chips" id="ddchips"></div><div id="ddrows"></div>`+(ddVis<DDMAX?'<div class=row><button type=button data-a="add">+ Add drawdown</button></div>':'')+`
+ <div class="fold-card cash${DD_OPEN?'':' collapsed'}" id="ddCard">
+   <div class="fold-head" id="ddHead" role="button" tabindex="0" aria-expanded="${DD_OPEN?'true':'false'}" aria-controls="ddBody">
+     <div class="fold-title"><span class="ic">💸</span><span class="fold-name">Drawdowns</span><span class="fold-chev" aria-hidden="true">▾</span></div>
+     <span class="sbadge num fold-pill" id="ddPill"></span>
+   </div>
+   <div class="fold-body" id="ddBody"${DD_OPEN?'':' hidden'}><div class="chips" id="ddchips"></div><div id="ddrows"></div>`+(ddVis<DDMAX?'<div class=row><button type=button data-a="add">+ Add drawdown</button></div>':'')+`</div>
+ </div>
+ 
  <h3 class=cash><span class=ic>💵</span>Cash count <span class="hcount num" id="ccCount"></span>${ro?'':'<button type=button class="hclear" data-a="cclear">Clear</button>'}</h3><div class="cash-grid">`+DEN.map(m=>`<label>$${m} notes<span class=ccw><button type=button data-a="ccdec" data-m="${m}" aria-label="Decrease $${m} notes">−</button><input type=number inputmode=numeric data-cc="${m}" value="${has((d.cc||{})[m])?d.cc[m]:''}" aria-label="$${m} notes"><button type=button data-a="ccinc" data-m="${m}" aria-label="Increase $${m} notes">+</button></span></label>`).join('')+`</div><div id="res"></div>
  <div class="actions-grid"><button type=button class="p wide" data-a="report">WhatsApp report</button>${xl?'':`<button type=button data-a="lock">${lk?'🔓 Unlock day':'🔒 Lock day'}</button>`}</div>
  <div class="actions-grid">${xl?'':`<button type=button data-a="forcesync">↻ Force sync</button>`}${(lk||xl)?'':`<button type=button class="danger" data-a="delday">Delete day</button>`}</div>`;
@@ -446,8 +480,10 @@ function renderRes(){
    if(er){if(bad){er.hidden=false;er.textContent='⚠ Closing is '+f2(-delta)+' L below start ('+f2(r.st[c])+')'}else{er.hidden=true;er.textContent=''}}
  });
  const osEl=$('#openSummary');if(osEl)osEl.textContent='Blend '+f2(r.openB)+' L · Diesel '+f2(r.openD)+' L';
+ const srManual=['sbA','sbB','sdA','sdB'].some(c=>has(d[c]));
+ const srPill=$('#srPill');if(srPill){srPill.textContent=srManual?'Manual override':'Auto carry-forward';srPill.className='sbadge fold-pill '+(srManual?'warn':'ok')}
  let ddCount=0;for(let i=1;i<=DDMAX;i++){if(has(ddN(d,i))||has(ddA(d,i)))ddCount++}
- const ddEl=$('#ddCount');if(ddEl)ddEl.textContent=ddCount+(ddCount===1?' entry':' entries')+' · $'+f2(r.dd);
+ const ddPill=$('#ddPill');if(ddPill){ddPill.textContent=ddCount+(ddCount===1?' item':' items')+' · $'+fmtWaNum(r.dd,2);ddPill.className='sbadge num fold-pill'} 
  const noteCount=DEN.reduce((s,m)=>s+n((d.cc||{})[m]),0);
  const ccEl=$('#ccCount');if(ccEl)ccEl.textContent=noteCount+(noteCount===1?' note':' notes')+' · $'+f2(r.cnt);
  const ds=$('#daySync');if(ds){if(isEmptyDay(d)){ds.hidden=true}else{const uns=d._sent===undefined;ds.hidden=false;ds.className='spill '+(uns?'warn':'ok');ds.textContent=uns?'● Unsynced':'✓ Synced'}}
@@ -649,8 +685,8 @@ function renderSync(){
 function show(t){['day','rpt','imp','acc','dat'].forEach(x=>{$('#'+x).hidden=x!=t});document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));const hd=$('#hd');if(hd)hd.style.display=t=='day'?'':'none';if(t=='day')renderSync();if(t=='imp')renderImp();if(t=='acc')renderAcc();if(t=='dat')renderDat();if(t=='rpt')renderRpt()}
 function go(k){S.cur=k;save();renderDay()}
 let lastDDName=null;document.addEventListener('focusin',e=>{const t=e.target;if(!t||!t.dataset)return;if(t.dataset.dd&&t.dataset.dd.slice(-2)==':n')lastDDName=t;else if(t.matches&&t.matches('input,textarea'))lastDDName=null});
-document.addEventListener('click',e=>{const hd=e.target.closest&&e.target.closest('#waHead');if(!hd||e.target.closest('.wa-copy'))return;toggleWaReport()});
-document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const hd=e.target.closest&&e.target.closest('#waHead');if(!hd||e.target.closest('.wa-copy')||e.target.closest('button'))return;e.preventDefault();toggleWaReport()});
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;if(t.closest('#waHead')){if(!t.closest('.wa-copy'))toggleWaReport();return}if(t.closest('#srHead')){toggleSr();return}if(t.closest('#ddHead')){toggleDd();return}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target;if(!t||!t.closest||t.closest('button'))return;if(t.closest('#waHead')){if(!t.closest('.wa-copy')){e.preventDefault();toggleWaReport()}return}if(t.closest('#srHead')){e.preventDefault();toggleSr();return}if(t.closest('#ddHead')){e.preventDefault();toggleDd();return}});
 document.addEventListener('input',e=>{const t=e.target;if(t.id=='dt'){if(t.value)go(t.value);return}if(t.id=='stn'){S.station=t.value;save();return}if(t.id=='su'){SY.url=t.value.trim();saveSY();return}if(t.id=='sk'){SY.key=t.value.trim();saveSY();return}if(t.id=='rptQ'){RPT.q=t.value;renderRptFeed();return}if(t.id=='accQ'){ACC.q=t.value;renderAccResults();return}
  const cur=S.days[S.cur]||{};if(cur.lock||cur.source==='excel')return;
  const d=S.days[S.cur]=S.days[S.cur]||{};if(t.dataset.k)d[t.dataset.k]=t.value;

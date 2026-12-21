@@ -1,5 +1,5 @@
 /* Jerera Fuel Station — dedicated Service Worker (cache-first app shell) */
-const CACHE = 'jerera-fuel-v3.0';
+const CACHE = 'jerera-fuel-v3.1';
 const SHELL = ['./', './index.html'];
 const INDEX_URL = new URL('./index.html', self.registration ? self.registration.scope : self.location.href).href;
 const ROOT_URL = new URL('./', self.registration ? self.registration.scope : self.location.href).href;
