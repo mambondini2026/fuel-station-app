@@ -698,12 +698,10 @@ function initPWA(){
  const ICON="data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#0b6b3a'/><path d='M18 47V17a4 4 0 0 1 4-4h13a4 4 0 0 1 4 4v30M13 47h31' fill='none' stroke='#fff' stroke-width='4' stroke-linecap='round'/><rect x='23' y='20' width='11' height='9' rx='2' fill='#fff'/><path d='M39 27h5a6 6 0 0 1 6 6v7a4 4 0 0 0 8 0V25l-6-6' fill='none' stroke='#fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
  try{const mf={name:'Jerera Fuel',short_name:'Jerera Fuel',start_url:location.href.split('#')[0],scope:new URL('./',location.href).href,display:'standalone',background_color:'#f4f6f8',theme_color:'#0b6b3a',icons:[{src:ICON,sizes:'any',type:'image/svg+xml',purpose:'any'}]};const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}));document.head.appendChild(l)}catch(e){}
  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const SHELL=new URL('./index.html',location.href).href,ROOT=new URL('./',location.href).href,ORIGIN=location.origin;
-  const sw="const C="+JSON.stringify('jerera-fuel-'+APP_VERSION)+",SHELL="+JSON.stringify(SHELL)+",ROOT="+JSON.stringify(ROOT)+",ORIGIN="+JSON.stringify(ORIGIN)+";"+
-  "self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll([ROOT,SHELL])).then(()=>self.skipWaiting()))});"+
-  "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});"+
-  "self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com')return;if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(x=>{if(x&&x.ok&&u.origin===ORIGIN){const cp=x.clone();caches.open(C).then(c=>c.put(e.request,cp))}return x}).catch(()=>caches.match(SHELL).then(r=>r||caches.match(ROOT)))))})";
-  try{navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw],{type:'text/javascript'}))).catch(()=>{})}catch(e){}
+  const regSW=()=>{
+   try{navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{try{reg.update()}catch(e){}}).catch(()=>{})}catch(e){}
+  };
+  if(document.readyState==='complete')regSW();else window.addEventListener('load',regSW,{once:true});
  }
 }
 initPWA();
