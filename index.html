@@ -67,19 +67,23 @@ header.day-head button{min-width:0;font-size:16px}
 .dh-lanes .lane-btn{flex:0 0 auto;min-width:var(--tap);min-height:var(--tap);padding:6px 12px;font-size:14px;font-weight:700;border-radius:10px;background:var(--surface2)}
 .dh-lanes .lane-btn.on{background:var(--a);color:#fff;border-color:var(--a)}
 .dh-lanes .lane-add{font-weight:600;white-space:nowrap}
-.hero.day-hero{margin:8px 0 0;padding:10px 12px;border-radius:16px;background:linear-gradient(135deg,#0b6b3a,#0f8f4e);color:#fff;box-shadow:0 4px 14px rgba(11,107,58,.28);display:block}
-.hero-main{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
-.hero-col{min-width:0}
-.hero-col.hero-r{text-align:right}
-.hero.day-hero .hl{font-size:10px;text-transform:uppercase;letter-spacing:.08em;opacity:.82}
-.hero.day-hero .ha{font-size:26px;font-weight:800;line-height:1.08}
-.hero.day-hero .ho{font-size:20px;font-weight:800;line-height:1.1;display:inline-block;padding:1px 7px;border-radius:8px;background:rgba(255,255,255,.13)}
-.hero.day-hero .ho.ok{color:#d9ffe9}
-.hero.day-hero .ho.warn{color:#ffe08a}
-.hero.day-hero .ho.err{color:#ffd0c8;background:rgba(180,35,24,.45)}
+.wa-card{margin:8px 0 0;background:var(--c);border:1px solid var(--b);border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.06);overflow:hidden}
+.wa-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:6px 10px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.wa-head-main{min-width:0;flex:1}
+.wa-title{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:800;line-height:1.2}
+.wa-chev{display:inline-block;font-size:13px;color:var(--m);transition:transform .18s}
+.wa-card.collapsed .wa-chev{transform:rotate(-90deg)}
+.wa-sub{font-size:12px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa-sub.ok{color:var(--ok)}
+.wa-sub.warn{color:var(--warn)}
+.wa-sub.err{color:var(--err)}
+.wa-copy{flex:0 0 auto;min-height:40px;padding:8px 12px;font-size:13px;font-weight:700;border-radius:10px;background:var(--a);color:#fff;border-color:var(--a);white-space:nowrap}
+.wa-body{padding:0 10px 10px}
+.wa-body[hidden]{display:none}
+.wa-bubble{background:#E7FFDB;color:#111B21;border:1px solid #c7ebbb;border-radius:12px;border-top-left-radius:4px;padding:10px 12px;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .hero-foot:empty{display:none}
 .hero-foot{margin-top:8px}
-.jump-chip{width:100%;min-height:var(--tap);padding:6px 10px;font-size:13px;font-weight:700;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:10px}
+.jump-chip{width:100%;min-height:var(--tap);padding:6px 10px;font-size:13px;font-weight:700;color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:10px}
 .day-v2 .field{display:block}
 .day-v2 .meter-field{display:flex;flex-direction:column;gap:3px}
 .day-v2 .meter-foot{display:flex;justify-content:flex-end;min-height:16px}
@@ -190,7 +194,7 @@ select{min-height:var(--tap);width:100%;font:inherit;font-size:16px;padding:8px;
 <div id=rep><textarea id=rt></textarea><div class=row><button class=p data-a=copy>Copy</button><button class=p data-a=wa>WhatsApp</button><button data-a=close>Close</button></div></div>
 <div id=toast class=toast></div>
 <script>
-const APP_VERSION='v2.9';
+const APP_VERSION='v3.0';
 const DDMAX=9;
 const ddN=(d,i)=>has(d&&d['dd'+i+'n'])?String(d['dd'+i+'n']):(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].n)?String(d.dd[i-1].n):'');
 const ddA=(d,i)=>has(d&&d['dd'+i+'a'])?d['dd'+i+'a']:(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].a)?d.dd[i-1].a:'');
@@ -354,6 +358,9 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.days)S={station:'Jerera S/S',days:SEED};
 migrateDays(S.days);cleanEmpty(S);const ks=Object.keys(S.days).sort();S.cur=S.cur||ks[ks.length-1]||new Date().toISOString().slice(0,10);
 const $=s=>document.querySelector(s),save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let WA_OPEN=true;try{const v=localStorage.getItem('waReportOpen1');if(v!==null)WA_OPEN=v!=='0'}catch(e){}
+function setWaOpen(open){WA_OPEN=!!open;try{localStorage.setItem('waReportOpen1',WA_OPEN?'1':'0')}catch(e){}const card=$('#waCard');if(card)card.classList.toggle('collapsed',!WA_OPEN);const body=$('#waBody');if(body)body.hidden=!WA_OPEN;const head=$('#waHead');if(head)head.setAttribute('aria-expanded',WA_OPEN?'true':'false')}
+function toggleWaReport(){setWaOpen(!WA_OPEN)}
 const lanesOf=k=>Object.keys(S.days).filter(x=>baseDate(x)===baseDate(k)).sort();const shift=(k,i)=>{const d=new Date(baseDate(k)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10)};const nextKey=k=>{const l=lanesOf(k),i=l.indexOf(k);return i>=0&&i<l.length-1?l[i+1]:shift(k,1)};const prevKey=k=>{const l=lanesOf(k),i=l.indexOf(k);if(i>0)return l[i-1];const p=shift(k,-1),pl=lanesOf(p);return pl.length?pl[pl.length-1]:p};
 const cl=v=>v<0?' class=neg':'';const dow=k=>{const d=new Date(k+'T00:00:00Z');return ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getUTCDay()]+' · '+d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]};
 const escAttr=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -385,13 +392,17 @@ function renderDay(){
    <span id="sync" class="spill sync-pill"></span>
  </div>
  ${laneBar}
- <div class="hero day-hero">
-   <div class="hero-main">
-     <div class="hero-col"><div class="hl">Banking USD</div><div class="ha num" id="hBank">$${f0(r.bank)}</div></div>
-     <div class="hero-col hero-r"><div class="hl">Over / Under</div><div class="ho num" id="hOver">${f2(r.over)}</div></div>
+ <div class="wa-card${WA_OPEN?'':' collapsed'}" id="waCard">
+   <div class="wa-head" id="waHead" role="button" tabindex="0" aria-expanded="${WA_OPEN?'true':'false'}" aria-controls="waBody">
+     <div class="wa-head-main">
+       <div class="wa-title"><span class="wa-chev" aria-hidden="true">▾</span>WhatsApp Report</div>
+       <div class="wa-sub num" id="waSub"></div>
+     </div>
+     <button type="button" class="wa-copy" data-a="wacopy" id="waCopy">Copy Report</button>
    </div>
-   <div class="hero-foot" id="heroChip"></div>
- </div>`;
+   <div class="wa-body" id="waBody"${WA_OPEN?'':' hidden'}><div class="wa-bubble" id="waBubble"></div></div>
+ </div>
+ <div class="hero-foot" id="heroChip"></div>`;
  const I=(a,l,v,ph)=>`<label class="field">${l}<input type=number step=any inputmode=decimal data-k="${a}" value="${has(v)?v:''}" placeholder="${has(ph)?ph:''}"></label>`;
  const M=(a,l)=>`<label class="field meter-field" data-meter="${a}">${l}<input type=number step=any inputmode=decimal data-k="${a}" value="${has(d[a])?d[a]:''}" placeholder="${has(r.st[a])?r.st[a]:''}" aria-describedby="delta-${a} err-${a}"><span class="meter-foot"><span class="delta num" id="delta-${a}"></span></span><span class="field-err" id="err-${a}" hidden></span></label>`;
  let h=`<div id="warns" aria-live="polite"></div>`;
@@ -419,8 +430,10 @@ function renderDay(){
 }
 function renderRes(){
  const k=S.cur,d=S.days[k]||{},r=calc(S.days,k);
- const hb=$('#hBank');if(hb)hb.textContent='$'+f0(r.bank);
- const ho=$('#hOver'),os=overState(r.over);if(ho){ho.textContent=(r.over>0?'+':'')+f2(r.over);ho.className='ho num '+os}
+ const ho=$('#hOver'),os=overState(r.over);
+ const sub=$('#waSub');
+ if(sub){const diff=Math.abs(r.over),scls=diff<=0.005?'ok':(diff>25?'err':'warn'),stxt=diff<=0.005?'Balanced':(r.over>0?'Over +$'+f2(r.over):'Under -$'+f2(diff));sub.textContent='Banking: $'+f2(r.bank)+' · '+stxt;sub.className='wa-sub num '+scls}
+ const wbubble=$('#waBubble');if(wbubble)wbubble.textContent=rep(S.station,r,d);
  const MW={bA:'Blend A',bB:'Blend B',dA:'Diesel A',dB:'Diesel B'},badM=[];
  ['bA','bB','dA','dB'].forEach(c=>{
    const inp=$('#day').querySelector('input[data-k="'+c+'"]');
@@ -609,6 +622,7 @@ let toastTimer;function toast(msg){const el=$('#toast');if(!el)return;el.textCon
 function accountStatementText(){const v=accView(),range=v.list.length?baseDate(v.list[v.list.length-1].date)+' to '+baseDate(v.list[0].date):'No entries';const lines=['*'+(S.station||'Jerera S/S')+' — Accounts Statement*','Date range: '+range,'Period: '+(ACC.period==='all'?'All Time':v.month),'Category: '+(ACC.cat==='customer'?'Customers':ACC.cat==='expense'?'Expenses':'All')+(ACC.q.trim()?' · Search: '+ACC.q.trim():''),''];v.list.forEach(t=>{const l=t.litres!==null?f2(t.litres)+' L'+(t.product?' '+t.product:''):'—';lines.push(t.date+' · Ref '+t.ref+' · '+t.name+' · '+l+' · $'+f2(t.amount))});lines.push('','Total Litres: '+(v.hasLitres?f2(v.totalLitres)+' L':'—'),'Total USD: $'+f2(v.total),'Entries: '+v.list.length);return lines.join('\n')}
 function copyAccountStatement(){const txt=accountStatementText(),done=()=>toast('Statement Copied'),fb=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done).catch(fb);else fb()}
 function copyText(txt,btn){const done=()=>{btn.textContent='Copied ✓';setTimeout(()=>btn.textContent='Copy',1500)},fb=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done).catch(fb);else fb()}
+function copyReportText(txt,btn){const done=()=>{toast('Copied!');if(btn){btn.textContent='Copied!';clearTimeout(btn._t);btn._t=setTimeout(()=>btn.textContent='Copy Report',1500)}},fb=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done).catch(fb);else fb()}
 let WI=[];let SY={};try{SY=JSON.parse(localStorage.getItem('fuelsync1'))||{}}catch(e){}
 SY.url=(SY.url||'').trim();SY.key=(SY.key||'').trim();
 const saveSY=()=>{SY.url=(SY.url||'').trim();SY.key=(SY.key||'').trim();try{localStorage.setItem('fuelsync1',JSON.stringify(SY))}catch(e){}};let syncTimer;const scheduleSync=()=>{if(!SY.url||!SY.key)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>runSync(true),3000)};
@@ -635,6 +649,8 @@ function renderSync(){
 function show(t){['day','rpt','imp','acc','dat'].forEach(x=>{$('#'+x).hidden=x!=t});document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));const hd=$('#hd');if(hd)hd.style.display=t=='day'?'':'none';if(t=='day')renderSync();if(t=='imp')renderImp();if(t=='acc')renderAcc();if(t=='dat')renderDat();if(t=='rpt')renderRpt()}
 function go(k){S.cur=k;save();renderDay()}
 let lastDDName=null;document.addEventListener('focusin',e=>{const t=e.target;if(!t||!t.dataset)return;if(t.dataset.dd&&t.dataset.dd.slice(-2)==':n')lastDDName=t;else if(t.matches&&t.matches('input,textarea'))lastDDName=null});
+document.addEventListener('click',e=>{const hd=e.target.closest&&e.target.closest('#waHead');if(!hd||e.target.closest('.wa-copy'))return;toggleWaReport()});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const hd=e.target.closest&&e.target.closest('#waHead');if(!hd||e.target.closest('.wa-copy')||e.target.closest('button'))return;e.preventDefault();toggleWaReport()});
 document.addEventListener('input',e=>{const t=e.target;if(t.id=='dt'){if(t.value)go(t.value);return}if(t.id=='stn'){S.station=t.value;save();return}if(t.id=='su'){SY.url=t.value.trim();saveSY();return}if(t.id=='sk'){SY.key=t.value.trim();saveSY();return}if(t.id=='rptQ'){RPT.q=t.value;renderRptFeed();return}if(t.id=='accQ'){ACC.q=t.value;renderAccResults();return}
  const cur=S.days[S.cur]||{};if(cur.lock||cur.source==='excel')return;
  const d=S.days[S.cur]=S.days[S.cur]||{};if(t.dataset.k)d[t.dataset.k]=t.value;
@@ -685,6 +701,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(a=='del'){if(d.lock||d.source==='excel')return;const i=+b.dataset.i;if(i>=1&&i<=DDMAX){d['dd'+i+'n']='';d['dd'+i+'a']=''}delete d._ddShow;d.source='app';d._u=Date.now();save();renderDay()}
  else if(a=='delday'){const q=S.days[S.cur]||{};if(q.lock){alert('Unlock this day first.');return}if(q.source==='excel'){alert('This day is protected from Excel. Tap Override Excel first.');return}if(confirm('Delete all data for '+S.cur+'?\n\nThis creates a delete tombstone (unlock:1) and removes the cloud row on the next sync. This cannot be undone.')){delete S.days[S.cur];(S.tomb=S.tomb||{})[S.cur]=Date.now();save();renderDay();scheduleSync()}}
  else if(a=='jumpwarn'){const bad=$('#day').querySelector('input.meter-bad');if(bad){bad.scrollIntoView({behavior:'smooth',block:'center'});bad.focus({preventScroll:true})}else{const w=$('#warns');if(w)w.scrollIntoView({behavior:'smooth',block:'start'})}return}
+ else if(a=='wacopy'){copyReportText(rep(S.station,calc(S.days,S.cur),S.days[S.cur]||{}),b);return}
  else if(a=='report'){$('#rt').value=rep(S.station,calc(S.days,S.cur),d);$('#rep').style.display='flex'}
  else if(a=='close')$('#rep').style.display='none';
  else if(a=='copy'){const t=$('#rt');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).catch(()=>document.execCommand('copy')).then(()=>{b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy',1500)})}
