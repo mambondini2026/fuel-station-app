@@ -56,6 +56,8 @@ header.day-head{position:sticky;top:0;z-index:8;display:block;padding:6px 10px 8
 header.day-head button{min-width:0;font-size:16px}
 .dh-top{display:flex;align-items:center;gap:6px}
 .dh-top .step{flex:0 0 var(--tap);width:var(--tap);height:var(--tap);min-height:var(--tap);padding:0;border-radius:12px;font-size:24px;font-weight:700;line-height:1;background:var(--surface2)}
+.dh-top .step:disabled{opacity:.35;cursor:default;color:var(--m)}
+.today-btn{flex:0 0 auto;min-height:32px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.2;background:var(--a);color:#fff;border-color:var(--a);white-space:nowrap}
 .dh-date{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
 .dh-date input{flex:1;min-width:0;min-height:var(--tap);height:var(--tap);padding:4px 8px;text-align:center;font-weight:700;font-size:15px;border-radius:10px;background:var(--surface2)}
 .dh-dow{font-size:11px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44%}
@@ -208,7 +210,7 @@ select{min-height:var(--tap);width:100%;font:inherit;font-size:16px;padding:8px;
 <div id=rep><textarea id=rt></textarea><div class=row><button class=p data-a=copy>Copy</button><button class=p data-a=wa>WhatsApp</button><button data-a=close>Close</button></div></div>
 <div id=toast class=toast></div>
 <script>
-const APP_VERSION='v3.1';
+const APP_VERSION='v3.2';
 const DDMAX=9;
 const ddN=(d,i)=>has(d&&d['dd'+i+'n'])?String(d['dd'+i+'n']):(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].n)?String(d.dd[i-1].n):'');
 const ddA=(d,i)=>has(d&&d['dd'+i+'a'])?d['dd'+i+'a']:(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].a)?d.dd[i-1].a:'');
@@ -382,7 +384,32 @@ function setSrOpen(open){SR_OPEN=!!open;try{localStorage.setItem('startReadingsO
 function toggleSr(){setSrOpen(!SR_OPEN)}
 function setDdOpen(open){DD_OPEN=!!open;try{localStorage.setItem('drawdownsOpen1',DD_OPEN?'1':'0')}catch(e){}setFoldState('#ddCard','#ddBody','#ddHead',DD_OPEN)}
 function toggleDd(){setDdOpen(!DD_OPEN)}
-const lanesOf=k=>Object.keys(S.days).filter(x=>baseDate(x)===baseDate(k)).sort();const shift=(k,i)=>{const d=new Date(baseDate(k)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10)};const nextKey=k=>{const l=lanesOf(k),i=l.indexOf(k);return i>=0&&i<l.length-1?l[i+1]:shift(k,1)};const prevKey=k=>{const l=lanesOf(k),i=l.indexOf(k);if(i>0)return l[i-1];const p=shift(k,-1),pl=lanesOf(p);return pl.length?pl[pl.length-1]:p};
+const lanesOf=k=>Object.keys(S.days).filter(x=>baseDate(x)===baseDate(k)).sort();
+const localDateStr=(dt=new Date())=>dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+const todayKey=()=>localDateStr();
+function hasShiftData(d){
+ if(!d||typeof d!=='object'||String(d.deleted)==='1')return false;
+ if(['ref','sbA','sbB','sdA','sdB','bA','bB','dA','dB','rb','rd','dipB','dipD','tb','td','odB','odD','openB','openD'].some(c=>has(d[c])))return true;
+ for(let i=1;i<=DDMAX;i++)if(has(ddN(d,i))||has(ddA(d,i)))return true;
+ const cc=d.cc||{};for(const m of DEN)if(has(cc[m]))return true;
+ return false;
+}
+function savedBaseDates(){
+ const today=todayKey(),seen={};
+ Object.keys(S.days||{}).forEach(k=>{const b=baseDate(k);if(!/^\d{4}-\d{2}-\d{2}$/.test(b)||b>today)return;if(hasShiftData(S.days[k]))seen[b]=1});
+ return Object.keys(seen).sort();
+}
+function keyForSavedDate(base,activeLane){
+ const lanes=Object.keys(S.days||{}).filter(x=>baseDate(x)===base&&hasShiftData(S.days[x])).sort();
+ if(!lanes.length)return base;
+ if(activeLane){const m=lanes.find(x=>laneOf(x)===activeLane);if(m)return m}
+ const a=lanes.find(x=>laneOf(x)==='A');return a||lanes[0];
+}
+function adjacentSavedKey(curKey,dir){
+ const dates=savedBaseDates(),cb=baseDate(curKey);
+ const target=dir<0?dates.filter(b=>b<cb).pop():dates.find(b=>b>cb);
+ return target?keyForSavedDate(target,laneOf(curKey)):null;
+}
 const cl=v=>v<0?' class=neg':'';const dow=k=>{const d=new Date(k+'T00:00:00Z');return ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getUTCDay()]+' · '+d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]};
 const escAttr=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const overState=v=>Math.abs(v)<=0.005?'ok':Math.abs(v)>25?'err':'warn';
@@ -401,12 +428,14 @@ function renderDay(){
  const prevDipD=P?(P.dipLD!==null?P.dipLD:(has(prevRaw.odD)?interp(DSL,prevRaw.odD):null)):null;
  const srcB=has(d.openB)?'explicit litres':has(d.odB)?'opening dip':(day1&&pkey&&prevDipB!==null?'previous physical dip':(pkey?'previous closing book':'opening balance'));
  const srcD=has(d.openD)?'explicit litres':has(d.odD)?'opening dip':(day1&&pkey&&prevDipD!==null?'previous physical dip':(pkey?'previous closing book':'opening balance'));
+ const today=todayKey(),savedDates=savedBaseDates(),navPrev=adjacentSavedKey(k,-1),navNext=adjacentSavedKey(k,1),hasToday=savedDates.includes(today);
  const head=`<div class="dh-top">
-   <button type="button" class="step" data-a="prev" aria-label="Previous day">‹</button>
-   <div class="dh-date"><input type="date" id="dt" aria-label="Day date"><span id="dow" class="dh-dow"></span></div>
-   <button type="button" class="step" data-a="next" aria-label="Next day">›</button>
+   <button type="button" class="step" data-a="prev" aria-label="Previous saved day"${navPrev?'':' disabled'}>‹</button>
+   <div class="dh-date"><input type="date" id="dt" aria-label="Day date" max="${today}"><span id="dow" class="dh-dow"></span></div>
+   <button type="button" class="step" data-a="next" aria-label="Next saved day"${navNext?'':' disabled'}>›</button>
  </div>
  <div class="dh-meta">
+   ${hasToday?'':'<button type="button" class="today-btn" id="todayBtn" data-a="today">+ Today</button>'}
    <span class="spill ${lk?'ok':'warn'}" id="lockPill">${lk?'🔒 Locked':'🔓 Unlocked'}</span>
    ${xl?'<span class="spill xl xl-badge" id="excelPill">📊 Excel</span>':''}
    ${unsync?'<span class="spill warn" id="daySync">● Unsynced</span>':(empty?'':'<span class="spill ok" id="daySync">✓ Synced</span>')}
@@ -483,7 +512,8 @@ function renderRes(){
  const srManual=['sbA','sbB','sdA','sdB'].some(c=>has(d[c]));
  const srPill=$('#srPill');if(srPill){srPill.textContent=srManual?'Manual override':'Auto carry-forward';srPill.className='sbadge fold-pill '+(srManual?'warn':'ok')}
  let ddCount=0;for(let i=1;i<=DDMAX;i++){if(has(ddN(d,i))||has(ddA(d,i)))ddCount++}
- const ddPill=$('#ddPill');if(ddPill){ddPill.textContent=ddCount+(ddCount===1?' item':' items')+' · $'+fmtWaNum(r.dd,2);ddPill.className='sbadge num fold-pill'} 
+ const ddPill=$('#ddPill');if(ddPill){ddPill.textContent=ddCount+(ddCount===1?' item':' items')+' · $'+fmtWaNum(r.dd,2);ddPill.className='sbadge num fold-pill'}
+ const tb=$('#todayBtn');if(tb&&savedBaseDates().includes(todayKey()))tb.remove();
  const noteCount=DEN.reduce((s,m)=>s+n((d.cc||{})[m]),0);
  const ccEl=$('#ccCount');if(ccEl)ccEl.textContent=noteCount+(noteCount===1?' note':' notes')+' · $'+f2(r.cnt);
  const ds=$('#daySync');if(ds){if(isEmptyDay(d)){ds.hidden=true}else{const uns=d._sent===undefined;ds.hidden=false;ds.className='spill '+(uns?'warn':'ok');ds.textContent=uns?'● Unsynced':'✓ Synced'}}
@@ -687,7 +717,7 @@ function go(k){S.cur=k;save();renderDay()}
 let lastDDName=null;document.addEventListener('focusin',e=>{const t=e.target;if(!t||!t.dataset)return;if(t.dataset.dd&&t.dataset.dd.slice(-2)==':n')lastDDName=t;else if(t.matches&&t.matches('input,textarea'))lastDDName=null});
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;if(t.closest('#waHead')){if(!t.closest('.wa-copy'))toggleWaReport();return}if(t.closest('#srHead')){toggleSr();return}if(t.closest('#ddHead')){toggleDd();return}});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target;if(!t||!t.closest||t.closest('button'))return;if(t.closest('#waHead')){if(!t.closest('.wa-copy')){e.preventDefault();toggleWaReport()}return}if(t.closest('#srHead')){e.preventDefault();toggleSr();return}if(t.closest('#ddHead')){e.preventDefault();toggleDd();return}});
-document.addEventListener('input',e=>{const t=e.target;if(t.id=='dt'){if(t.value)go(t.value);return}if(t.id=='stn'){S.station=t.value;save();return}if(t.id=='su'){SY.url=t.value.trim();saveSY();return}if(t.id=='sk'){SY.key=t.value.trim();saveSY();return}if(t.id=='rptQ'){RPT.q=t.value;renderRptFeed();return}if(t.id=='accQ'){ACC.q=t.value;renderAccResults();return}
+document.addEventListener('input',e=>{const t=e.target;if(t.id=='dt'){const v=t.value;if(!v)return;const tk=todayKey();if(v>tk){t.value=baseDate(S.cur);return}const saved=savedBaseDates();go(saved.includes(v)?keyForSavedDate(v,laneOf(S.cur)):v);return}if(t.id=='stn'){S.station=t.value;save();return}if(t.id=='su'){SY.url=t.value.trim();saveSY();return}if(t.id=='sk'){SY.key=t.value.trim();saveSY();return}if(t.id=='rptQ'){RPT.q=t.value;renderRptFeed();return}if(t.id=='accQ'){ACC.q=t.value;renderAccResults();return}
  const cur=S.days[S.cur]||{};if(cur.lock||cur.source==='excel')return;
  const d=S.days[S.cur]=S.days[S.cur]||{};if(t.dataset.k)d[t.dataset.k]=t.value;
  else if(t.dataset.cc)(d.cc=d.cc||{})[t.dataset.cc]=t.value;
@@ -709,7 +739,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(a=='addlane'){const bd=baseDate(S.cur),l=b.dataset.l||'B',nk=bd+(l==='A'?'':l);if(S.days[nk]){go(nk);return}const cd=S.days[S.cur]||{},cr=calc(S.days,S.cur),nd={_u:Date.now(),source:'app'};const pb=has(cd.pb)?cd.pb:cr.pb,pd=has(cd.pd)?cd.pd:cr.pd;if(has(pb))nd.pb=pb;if(has(pd))nd.pd=pd;S.days[nk]=nd;go(nk);scheduleSync();return}
  if(a=='ddpick'){if(d.lock||d.source==='excel')return;const nm=b.dataset.n||'';if(!nm)return;const q=S.days[S.cur]=S.days[S.cur]||d;let idx=0;for(let i=1;i<=DDMAX;i++){if(!String(ddN(q,i)||'').trim()){idx=i;break}}
   if(!idx)return;q['dd'+idx+'n']=nm;if(!has(q['dd'+idx+'a']))q['dd'+idx+'a']='';q.source='app';q._u=Date.now();save();renderDay();const ain=$('#day').querySelector('input[data-dd="'+idx+':a"]');if(ain)ain.focus();scheduleSync();return}
- if(a=='prev')go(prevKey(S.cur));else if(a=='next')go(nextKey(S.cur));
+ if(a=='prev'){const pk=adjacentSavedKey(S.cur,-1);if(pk)go(pk)}
+ else if(a=='next'){const nk=adjacentSavedKey(S.cur,1);if(nk)go(nk)}
+ else if(a=='today')go(todayKey());
  else if(a=='wiopen'){$('#wi').style.display='flex'}
  else if(a=='wiclose')$('#wi').style.display='none';
  else if(a=='wipaste'){(navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText():Promise.reject()).then(x=>{$('#wt').value=x}).catch(()=>alert('Could not read the clipboard. Long-press in the box and choose Paste.'))}
