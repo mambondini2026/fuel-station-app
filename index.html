@@ -210,7 +210,7 @@ select{min-height:var(--tap);width:100%;font:inherit;font-size:16px;padding:8px;
 <div id=rep><textarea id=rt></textarea><div class=row><button class=p data-a=copy>Copy</button><button class=p data-a=wa>WhatsApp</button><button data-a=close>Close</button></div></div>
 <div id=toast class=toast></div>
 <script>
-const APP_VERSION='v3.2';
+const APP_VERSION='v3.3';
 const DDMAX=9;
 const ddN=(d,i)=>has(d&&d['dd'+i+'n'])?String(d['dd'+i+'n']):(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].n)?String(d.dd[i-1].n):'');
 const ddA=(d,i)=>has(d&&d['dd'+i+'a'])?d['dd'+i+'a']:(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].a)?d.dd[i-1].a:'');
@@ -394,6 +394,7 @@ function hasShiftData(d){
  const cc=d.cc||{};for(const m of DEN)if(has(cc[m]))return true;
  return false;
 }
+const hasCashCount=d=>DEN.some(m=>has(d&&d.cc&&d.cc[m]));
 function savedBaseDates(){
  const today=todayKey(),seen={};
  Object.keys(S.days||{}).forEach(k=>{const b=baseDate(k);if(!/^\d{4}-\d{2}-\d{2}$/.test(b)||b>today)return;if(hasShiftData(S.days[k]))seen[b]=1});
@@ -481,21 +482,21 @@ function renderDay(){
    <div class="fold-body" id="ddBody"${DD_OPEN?'':' hidden'}><div class="chips" id="ddchips"></div><div id="ddrows"></div>`+(ddVis<DDMAX?'<div class=row><button type=button data-a="add">+ Add drawdown</button></div>':'')+`</div>
  </div>
  
- <h3 class=cash><span class=ic>💵</span>Cash count <span class="hcount num" id="ccCount"></span>${ro?'':'<button type=button class="hclear" data-a="cclear">Clear</button>'}</h3><div class="cash-grid">`+DEN.map(m=>`<label>$${m} notes<span class=ccw><button type=button data-a="ccdec" data-m="${m}" aria-label="Decrease $${m} notes">−</button><input type=number inputmode=numeric data-cc="${m}" value="${has((d.cc||{})[m])?d.cc[m]:''}" aria-label="$${m} notes"><button type=button data-a="ccinc" data-m="${m}" aria-label="Increase $${m} notes">+</button></span></label>`).join('')+`</div><div id="res"></div>
+ <div id="res"></div>
  <div class="actions-grid"><button type=button class="p wide" data-a="report">WhatsApp report</button>${xl?'':`<button type=button data-a="lock">${lk?'🔓 Unlock day':'🔒 Lock day'}</button>`}</div>
  <div class="actions-grid">${xl?'':`<button type=button data-a="forcesync">↻ Force sync</button>`}${(lk||xl)?'':`<button type=button class="danger" data-a="delday">Delete day</button>`}</div>`;
  const hd=$('#hd');if(hd){hd.className='day-head day-v2';hd.innerHTML=head}
  const day=$('#day');if(day){day.className='day-v2';day.innerHTML=h}
  const chipBox=$('#ddchips');if(chipBox){topDrawdowns().forEach(nm=>{const cb=document.createElement('button');cb.type='button';cb.className='chip';cb.dataset.a='ddpick';cb.dataset.n=nm;cb.textContent=nm;chipBox.appendChild(cb)})}
  const rowsBox=$('#ddrows');if(rowsBox){for(let i=1;i<=ddVis;i++){const row=document.createElement('div');row.className='ddrow';const ni=document.createElement('input');ni.type='text';ni.dataset.dd=i+':n';ni.placeholder='Name';ni.value=ddN(d,i);ni.setAttribute('aria-label','Drawdown '+i+' name');const ai=document.createElement('input');ai.type='number';ai.step='any';ai.inputMode='decimal';ai.dataset.dd=i+':a';ai.placeholder='$';ai.setAttribute('aria-label','Drawdown '+i+' amount');const av=ddA(d,i);ai.value=has(av)?av:'';const db=document.createElement('button');db.type='button';db.dataset.a='del';db.dataset.i=String(i);db.className='rowdel';db.textContent='×';db.setAttribute('aria-label','Clear drawdown '+i);row.appendChild(ni);row.appendChild(ai);row.appendChild(db);rowsBox.appendChild(row)}}
- if(ro){$('#day').querySelectorAll('input').forEach(i=>i.disabled=true);$('#day').querySelectorAll('[data-a=add],[data-a=del],[data-a=ddpick]').forEach(b=>b.hidden=true);$('#day').querySelectorAll('[data-a=ccdec],[data-a=ccinc]').forEach(b=>b.disabled=true)}
+ if(ro){$('#day').querySelectorAll('input').forEach(i=>i.disabled=true);$('#day').querySelectorAll('[data-a=add],[data-a=del],[data-a=ddpick]').forEach(b=>b.hidden=true)}
  const dt=$('#dt');if(dt)dt.value=baseDate(k);const _d=document.getElementById('dow');if(_d)_d.textContent=dow(baseDate(k));renderRes();renderSync();
 }
 function renderRes(){
  const k=S.cur,d=S.days[k]||{},r=calc(S.days,k);
- const ho=$('#hOver'),os=overState(r.over);
+ const os=overState(r.over),hasCC=hasCashCount(d);
  const sub=$('#waSub');
- if(sub){const diff=Math.abs(r.over),scls=diff<=0.005?'ok':(diff>25?'err':'warn'),stxt=diff<=0.005?'Balanced':(r.over>0?'Over +$'+f2(r.over):'Under -$'+f2(diff));sub.textContent='Banking: $'+f2(r.bank)+' · '+stxt;sub.className='wa-sub num '+scls}
+ if(sub){sub.textContent='Banking: $'+f2(r.bank);sub.className='wa-sub num'}
  const wbubble=$('#waBubble');if(wbubble)wbubble.textContent=rep(S.station,r,d);
  const MW={bA:'Blend A',bB:'Blend B',dA:'Diesel A',dB:'Diesel B'},badM=[];
  ['bA','bB','dA','dB'].forEach(c=>{
@@ -514,18 +515,16 @@ function renderRes(){
  let ddCount=0;for(let i=1;i<=DDMAX;i++){if(has(ddN(d,i))||has(ddA(d,i)))ddCount++}
  const ddPill=$('#ddPill');if(ddPill){ddPill.textContent=ddCount+(ddCount===1?' item':' items')+' · $'+fmtWaNum(r.dd,2);ddPill.className='sbadge num fold-pill'}
  const tb=$('#todayBtn');if(tb&&savedBaseDates().includes(todayKey()))tb.remove();
- const noteCount=DEN.reduce((s,m)=>s+n((d.cc||{})[m]),0);
- const ccEl=$('#ccCount');if(ccEl)ccEl.textContent=noteCount+(noteCount===1?' note':' notes')+' · $'+f2(r.cnt);
  const ds=$('#daySync');if(ds){if(isEmptyDay(d)){ds.hidden=true}else{const uns=d._sent===undefined;ds.hidden=false;ds.className='spill '+(uns?'warn':'ok');ds.textContent=uns?'● Unsynced':'✓ Synced'}}
  let w='';badM.forEach(c=>{w+=`<div class="alert bad">⚠️ Meter Alert: ${MW[c]} closing reading is lower than start reading (${f2(r.en[c]-r.st[c])} L)</div>`});
- if(Math.abs(r.over)>25)w+=`<div class="alert">⚠️ Over/Under is ${f2(r.over)} — check cash count and pump readings for extra zeros.</div>`;
+ if(hasCC&&Math.abs(r.over)>25)w+=`<div class="alert">⚠️ Over/Under is ${f2(r.over)} — check cash count and pump readings for extra zeros.</div>`;
  const wb=$('#warns');if(wb)wb.innerHTML=w;
  const hc=$('#heroChip');
- if(hc){const n=badM.length+(Math.abs(r.over)>25?1:0);hc.innerHTML=n?`<button type=button class="jump-chip" data-a="jumpwarn">⚠ ${n} issue${n===1?'':'s'} · Tap to review</button>`:''}
+ if(hc){const n=badM.length+(hasCC&&Math.abs(r.over)>25?1:0);hc.innerHTML=n?`<button type=button class="jump-chip" data-a="jumpwarn">⚠ ${n} issue${n===1?'':'s'} · Tap to review</button>`:''}
  const R=(a,b,c)=>`<tr><td>${a}</td><td class="num">${b}</td><td class="num">${c}</td></tr>`;
  const vc=v=>v===null?'':Math.abs(v)<0.5?'ok':'warn';
  const stabilityBadge=os==='ok'?'Balanced':os==='err'?'Check cash':'Variance';
- $('#res').innerHTML=`<div class="card res-card"><div class="res-head"><span>Banking (USD)</span><span class="sbadge ${os}">${stabilityBadge}</span></div><div class="big num${r.bank<0?' neg':''}">$${f2(r.bank)}</div><table>${R('Cash sales','',f2(r.cash))}${R('Drawdowns + tests','',f2(r.out))}${R('Counted cash','',f2(r.cnt))}${R('Over / under','',`<b class="${os}">${f2(r.over)}</b>`)}</table></div>
+ $('#res').innerHTML=`<div class="card res-card"><div class="res-head"><span>Banking (USD)</span>${hasCC?`<span class="sbadge ${os}">${stabilityBadge}</span>`:''}</div><div class="big num${r.bank<0?' neg':''}">$${f2(r.bank)}</div><table>${R('Cash sales','',f2(r.cash))}${R('Drawdowns + tests','',f2(r.out))}${hasCC?R('Counted cash','',f2(r.cnt))+R('Over / under','',`<b class="${os}">${f2(r.over)}</b>`):''}</table></div>
  <div class="card res-card"><div class="res-head"><span>Stock litres</span><span class="sbadge">Blend / Diesel</span></div><table><tr><th>Litres</th><th>Blend</th><th>Diesel</th></tr>${R('Sales',f2(r.bl),f2(r.dl))}${R('Opening',f2(r.openB),f2(r.openD))}${R('Receipts',f2(r.recB),f2(r.recD))}${R('Book stock',f2(r.bookB),f2(r.bookD))}${R('Dip stock',r.dipLB===null?'-':f2(r.dipLB),r.dipLD===null?'-':f2(r.dipLD))}${R('Variance',r.varB===null?'-':`<b class="${vc(r.varB)}">${f2(r.varB)}</b>`,r.varD===null?'-':`<b class="${vc(r.varD)}">${f2(r.varD)}</b>`)}${R('Month B/F',f2(r.bfB),f2(r.bfD))}${R('Month cumulative',f2(r.cumB),f2(r.cumD))}</table></div>`;
 }
 function renderImp(){
@@ -614,18 +613,18 @@ function renderRptFeed(){
    if(q){const hay=(k+' '+fmtKeyShort(k)+' '+(d.ref!=null?d.ref:r.no)+' '+Array.from({length:DDMAX},(_,i)=>ddN(d,i+1)).join(' ')).toLowerCase();if(hay.indexOf(q)<0)continue}
    scope.push({k,d,r});
  }
- const cnt={over:scope.filter(x=>Math.abs(x.r.over)>=0.005).length,unlock:scope.filter(x=>!x.d.lock).length,unsync:scope.filter(x=>x.d._sent===undefined).length};
+ const cnt={over:scope.filter(x=>hasCashCount(x.d)&&Math.abs(x.r.over)>=0.005).length,unlock:scope.filter(x=>!x.d.lock).length,unsync:scope.filter(x=>x.d._sent===undefined).length};
  [['over',cnt.over],['unlock',cnt.unlock],['unsync',cnt.unsync]].forEach(([f,n])=>{const el=$('#cnt-'+f);if(el)el.textContent=n});
  const cards=[];
  for(const {k,d,r} of scope){
-   if(RPT.f.over&&Math.abs(r.over)<0.005)continue;
+   if(RPT.f.over&&!(hasCashCount(d)&&Math.abs(r.over)>=0.005))continue;
    if(RPT.f.unlock&&d.lock)continue;
    if(RPT.f.unsync&&d._sent!==undefined)continue;
-   const st=overState(r.over);
+   const st=overState(r.over),hasCC=hasCashCount(d);
    cards.push(`<details class="msg rpt-card">
      <summary class="rpt-sum">
        <span class="rs-main"><b class="num">${fmtKeyShort(k)}</b> <span class="muted">ref ${d.ref!=null?d.ref:r.no}</span></span>
-       <span class="rs-right"><span class="num rs-bank">$${f0(r.bank)}</span><span class="sbadge ${st} num">${r.over>0?'+':''}${f2(r.over)}</span><span class="rs-ic" title="${d.lock?'Locked':'Unlocked'}">${d.lock?'🔒':'🔓'}</span>${d._sent===undefined?'<span class="rs-dot" title="Not synced"></span>':''}</span>
+       <span class="rs-right"><span class="num rs-bank">Banking: $${f0(r.bank)}</span>${hasCC?`<span class="sbadge ${st} num">${r.over>0?'+':''}${f2(r.over)}</span>`:''}<span class="rs-ic" title="${d.lock?'Locked':'Unlocked'}">${d.lock?'🔒':'🔓'}</span>${d._sent===undefined?'<span class="rs-dot" title="Not synced"></span>':''}</span>
      </summary>
      <div class="rpt-drawer">
        <div class="rt">${fmtRep(rep(S.station,r,d))}</div>
@@ -720,7 +719,6 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;c
 document.addEventListener('input',e=>{const t=e.target;if(t.id=='dt'){const v=t.value;if(!v)return;const tk=todayKey();if(v>tk){t.value=baseDate(S.cur);return}const saved=savedBaseDates();go(saved.includes(v)?keyForSavedDate(v,laneOf(S.cur)):v);return}if(t.id=='stn'){S.station=t.value;save();return}if(t.id=='su'){SY.url=t.value.trim();saveSY();return}if(t.id=='sk'){SY.key=t.value.trim();saveSY();return}if(t.id=='rptQ'){RPT.q=t.value;renderRptFeed();return}if(t.id=='accQ'){ACC.q=t.value;renderAccResults();return}
  const cur=S.days[S.cur]||{};if(cur.lock||cur.source==='excel')return;
  const d=S.days[S.cur]=S.days[S.cur]||{};if(t.dataset.k)d[t.dataset.k]=t.value;
- else if(t.dataset.cc)(d.cc=d.cc||{})[t.dataset.cc]=t.value;
  else if(t.dataset.dd){const[i,f]=t.dataset.dd.split(':');d['dd'+i+f]=t.value}else return;d.source='app';d._u=Date.now();save();renderRes();scheduleSync()});
 document.addEventListener('change',e=>{if(e.target.id=='rptMo'){RPT.month=e.target.value;renderRptFeed();return}if(e.target.id=='accMonth'){ACC.month=e.target.value;ACC.period='pick';renderAcc();return}if(e.target.id=='fi'){const f=e.target.files[0];if(!f)return;f.text().then(x=>{try{const o=JSON.parse(x);if(!o.days)throw 0;if(confirm('Replace all data on this phone with the backup?')){S=o;migrateDays(S.days);S.cur=Object.keys(S.days).sort().pop();save();show('day');renderDay()}}catch(_){alert('Not a valid backup file')}})}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,d=S.days[S.cur]||{};
@@ -763,8 +761,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(q.source==='excel'){alert('This day is protected from Excel. Tap Override Excel first.');return}
   if(q.lock){const later=Object.keys(S.days).some(k=>k>S.cur);if(confirm('Unlock '+S.cur+'?'+(later?'\n\nLater days take their start readings and stock from this day, so any change here will carry into them.':''))){delete q.lock;q._unl=1;q.source='app';q._u=Date.now();save();renderDay()}}
   else{q.lock=1;delete q._unl;q.source='app';q._u=Date.now();save();renderDay()}}
- else if(a=='ccdec'||a=='ccinc'){if(d.lock||d.source==='excel')return;const m=b.dataset.m,q=S.days[S.cur]=S.days[S.cur]||d,cc=q.cc=q.cc||{},v=Math.max(0,(parseInt(cc[m],10)||0)+(a=='ccinc'?1:-1));cc[m]=v;q.source='app';q._u=Date.now();const inp=$('#day').querySelector('input[data-cc="'+m+'"]');if(inp)inp.value=v;save();renderRes();scheduleSync()}
- else if(a=='cclear'){if(d.lock||d.source==='excel')return;const q=S.days[S.cur]=S.days[S.cur]||d;q.cc=q.cc||{};DEN.forEach(m=>{q.cc[m]=''});q.source='app';q._u=Date.now();$('#day').querySelectorAll('input[data-cc]').forEach(inp=>inp.value='');save();renderRes();toast('Cash count cleared');scheduleSync()}
  else if(a=='add'){if(d.lock||d.source==='excel')return;const q=S.days[S.cur]=S.days[S.cur]||d,vis=ddVisibleCount(q);if(vis>=DDMAX)return;q._ddShow=Math.min(DDMAX,vis+1);q.source='app';q._u=Date.now();save();renderDay()}
  else if(a=='del'){if(d.lock||d.source==='excel')return;const i=+b.dataset.i;if(i>=1&&i<=DDMAX){d['dd'+i+'n']='';d['dd'+i+'a']=''}delete d._ddShow;d.source='app';d._u=Date.now();save();renderDay()}
  else if(a=='delday'){const q=S.days[S.cur]||{};if(q.lock){alert('Unlock this day first.');return}if(q.source==='excel'){alert('This day is protected from Excel. Tap Override Excel first.');return}if(confirm('Delete all data for '+S.cur+'?\n\nThis creates a delete tombstone (unlock:1) and removes the cloud row on the next sync. This cannot be undone.')){delete S.days[S.cur];(S.tomb=S.tomb||{})[S.cur]=Date.now();save();renderDay();scheduleSync()}}
