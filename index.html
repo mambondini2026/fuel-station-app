@@ -357,7 +357,7 @@ nav button.on .ic{background:var(--ok-bg);color:var(--ok)}
 </div>
 <div id=toast class=toast role="status" aria-live="polite"></div>
 <script>
-const APP_VERSION='v3.4';
+const APP_VERSION='v3.5';
 const DDMAX=9;
 const ddN=(d,i)=>has(d&&d['dd'+i+'n'])?String(d['dd'+i+'n']):(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].n)?String(d.dd[i-1].n):'');
 const ddA=(d,i)=>has(d&&d['dd'+i+'a'])?d['dd'+i+'a']:(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].a)?d.dd[i-1].a:'');
@@ -542,7 +542,8 @@ const IC={
   calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
   trash:'<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
-  gauge:'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>'
+  gauge:'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>'
 };
 const ico=(n,c='ico')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -667,6 +668,7 @@ function renderDay(){
    <div class="hero-foot" id="heroChip"></div>
  </div>`;
  const I=(a,l,v,ph,hint='next')=>`<label class="field">${l}<input type=number step=any inputmode=decimal enterkeyhint="${hint}" autocomplete="off" data-k="${a}" value="${has(v)?v:''}" placeholder="${has(ph)?ph:''}"></label>`;
+ const Dip=(a,l,v)=>`<label class="field meter-field" data-dip="${a}">${l}<input type=number step=any inputmode=decimal enterkeyhint="next" autocomplete="off" data-k="${a}" value="${has(v)?v:''}" placeholder="" aria-describedby="dipPrev-${a}"><span class="meter-foot"><span class="delta num" id="dipPrev-${a}"></span></span></label>`;
  const M=(a,l,hint='next')=>`<label class="field meter-field" data-meter="${a}">${l}<input type=number step=any inputmode=decimal enterkeyhint="${hint}" autocomplete="off" data-k="${a}" value="${has(d[a])?d[a]:''}" placeholder="${has(r.st[a])?r.st[a]:''}" aria-describedby="delta-${a} err-${a}"><span class="meter-foot"><span class="delta num" id="delta-${a}"></span></span><span class="field-err" id="err-${a}" hidden></span></label>`;
  let h=`<div id="warns" aria-live="polite"></div>
  <div class="wa-card${WA_OPEN?'':' collapsed'}" id="waCard">
@@ -697,7 +699,7 @@ function renderDay(){
  }
  h+=`<details class="disclose"${day1?' open':''}><summary><span>Opening stock${day1?'':' override'}</span><span class="num open-summary" id="openSummary">Blend ${f2(r.openB)} L · Diesel ${f2(r.openD)} L</span></summary><div class="disclose-body"><div class=g>${I('odB','Opening dip blend (mm)',d.odB)}${I('odD','Opening dip diesel (cm)',d.odD)}${I('openB','or opening stock blend (L)',d.openB,Math.round(r.openB*100)/100)}${I('openD','or opening stock diesel (L)',d.openD,Math.round(r.openD*100)/100,'done')}</div><p class=hint>Leave empty to carry on from the previous day${day1?'; Day 1 uses the previous physical dip':''}.</p></div></details>
  <h3 class=fuel><span class=ic>${ico('fuel','ico-sm')}</span>Pump readings</h3><div class=g>${M('bA','Blend A')}${M('bB','Blend B')}${M('dA','Diesel A')}${M('dB','Diesel B')}</div>
- <h3 class=stock><span class=ic>${ico('money','ico-sm')}</span>Prices &amp; stock</h3><div class=g>${I('pb','Blend price',d.pb,r.pb)}${I('pd','Diesel price',d.pd,r.pd)}${I('rb','Blend receipts (L)',d.rb)}${I('rd','Diesel receipts (L)',d.rd)}${I('dipB','Blend dip (mm)',d.dipB)}${I('dipD','Diesel dip (cm)',d.dipD)}${I('tb','Petrol pump test (L)',d.tb)}${I('td','Diesel pump test (L)',d.td,'','done')}</div>
+ <h3 class=stock><span class=ic>${ico('money','ico-sm')}</span>Prices &amp; stock</h3><div class=g>${I('pb','Blend price',d.pb,r.pb)}${I('pd','Diesel price',d.pd,r.pd)}${I('rb','Blend receipts (L)',d.rb)}${I('rd','Diesel receipts (L)',d.rd)}${Dip('dipB','Blend dip (mm)',d.dipB)}${Dip('dipD','Diesel dip (cm)',d.dipD)}${I('tb','Petrol pump test (L)',d.tb)}${I('td','Diesel pump test (L)',d.td,'','done')}</div>
  <div class="fold-card cash${DD_OPEN?'':' collapsed'}" id="ddCard">
    <button type="button" class="fold-head" id="ddHead" aria-expanded="${DD_OPEN?'true':'false'}" aria-controls="ddBody">
      <span class="fold-title"><span class="ic">${ico('wallet','ico-sm')}</span><span class="fold-name">Drawdowns</span><span class="fold-chev">${ico('chevDown','ico-sm')}</span></span>
@@ -732,6 +734,17 @@ function renderRes(){
    if(dl){if(hasEn){dl.textContent=(delta>=0?'+':'−')+f2(Math.abs(delta))+' L';dl.className='delta num '+(bad?'err':'ok')}else{dl.textContent='Start '+f2(r.st[c]);dl.className='delta num'}}
    const er=$('#err-'+c);
    if(er){if(bad){er.hidden=false;er.textContent='Closing is '+f2(-delta)+' L below start ('+f2(r.st[c])+')'}else{er.hidden=true;er.textContent=''}}
+ });
+ [['dipB',r.dipLB,r.varB,0,1944,'mm'],['dipD',r.dipLD,r.varD,0,230,'cm']].forEach(([k,lit,vr,lo,hi,u])=>{
+   const inp=$('#day').querySelector('input[data-k="'+k+'"]');
+   const el=$('#dipPrev-'+k);if(!el)return;
+   if(!has(d[k])){if(inp)inp.classList.remove('meter-bad');el.textContent=lo+'–'+hi+' '+u;el.className='delta num';return}
+   const raw=n(d[k]);
+   if(raw<lo||raw>hi){if(inp)inp.classList.add('meter-bad');el.textContent='Out of range ('+lo+'–'+hi+' '+u+')';el.className='delta num err';return}
+   if(inp)inp.classList.remove('meter-bad');
+   const vTxt=vr===null?'':' (var '+(vr>=0?'+':'−')+f2(Math.abs(vr))+' L)';
+   el.textContent='→ '+f0(lit)+' L'+vTxt;
+   el.className='delta num '+(vr!==null&&Math.abs(vr)<0.5?'ok':'warn');
  });
  const osEl=$('#openSummary');if(osEl)osEl.textContent='Blend '+f2(r.openB)+' L · Diesel '+f2(r.openD)+' L';
  const srManual=['sbA','sbB','sdA','sdB'].some(c=>has(d[c]));
@@ -865,10 +878,11 @@ function renderRptFeed(){
  }
  const el=$('#rptFeed');if(el)el.innerHTML=cards.length?cards.join(''):'<div class="card empty-state">No reports match.</div>';
 }
-let ACC={q:'',cat:'all',period:'this',month:''};
+let ACC={q:'',cat:'all',period:'this',month:'',mode:'entries'};
 const localMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 function accDefaultMonth(txns){const cur=localMonth();if(txns.some(t=>t.date.slice(0,7)===cur))return cur;const ms=txns.map(t=>t.date.slice(0,7)).sort();return ms.length?ms[ms.length-1]:cur}
-function accView(){const all=extractTransactions(S.days),def=accDefaultMonth(all),month=ACC.period==='pick'&&ACC.month?ACC.month:def;let base=all;if(ACC.period!=='all')base=base.filter(t=>t.date.slice(0,7)===month);if(ACC.cat==='customer')base=base.filter(t=>!t.isExpense);else if(ACC.cat==='expense')base=base.filter(t=>t.isExpense);const q=ACC.q.trim().toLowerCase();let list=base;if(q)list=list.filter(t=>(t.date+' '+t.ref+' '+t.name+' '+t.product).toLowerCase().includes(q));list=list.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.slot-b.slot);const total=list.reduce((s,t)=>s+t.amount,0),lit=list.filter(t=>t.litres!==null&&t.litres!==undefined),totalLitres=lit.reduce((s,t)=>s+(Number(t.litres)||0),0);return{all,def,month,base,list,total,totalLitres,hasLitres:lit.length>0}}
+function groupAccounts(list){const map={};(list||[]).forEach(t=>{const raw=String(t.name||'').trim(),key=raw.toLowerCase()||'(unnamed)';let g=map[key];if(!g){g=map[key]={key,name:raw||'(Unnamed)',total:0,litres:0,hasLitres:false,count:0,lastDate:t.date,isExpense:t.isExpense};}g.total+=Number(t.amount)||0;if(t.litres!==null&&t.litres!==undefined){g.litres+=Number(t.litres)||0;g.hasLitres=true}g.count++;if(t.date>g.lastDate)g.lastDate=t.date;if(!t.isExpense)g.isExpense=false});return Object.values(map).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name))}
+function accView(){const all=extractTransactions(S.days),def=accDefaultMonth(all),month=ACC.period==='pick'&&ACC.month?ACC.month:def;let base=all;if(ACC.period!=='all')base=base.filter(t=>t.date.slice(0,7)===month);if(ACC.cat==='customer')base=base.filter(t=>!t.isExpense);else if(ACC.cat==='expense')base=base.filter(t=>t.isExpense);const q=ACC.q.trim().toLowerCase();let list=base;if(q)list=list.filter(t=>(t.date+' '+t.ref+' '+t.name+' '+t.product).toLowerCase().includes(q));list=list.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.slot-b.slot);const total=list.reduce((s,t)=>s+t.amount,0),lit=list.filter(t=>t.litres!==null&&t.litres!==undefined),totalLitres=lit.reduce((s,t)=>s+(Number(t.litres)||0),0);return{all,def,month,base,list,groups:groupAccounts(list),total,totalLitres,hasLitres:lit.length>0}}
 function renderAcc(){
  const v=accView(),top=accountsTopNames(v.base);
  $('#acc').innerHTML=`<div class="acc-v2">
@@ -881,7 +895,8 @@ function renderAcc(){
    <div class="acc-sum" id="accSum"></div>
    <div class="card">
      ${top.length?'<div class="chips hscroll" id="accChips" aria-label="Frequent names"></div>':''}
-     <div class=row><button type=button class=p data-a="acccopy">${ico('copy','ico-sm')}Copy Statement</button></div>
+     <div class="pills" style="margin:0 0 8px"><button type=button class="pill${ACC.mode==='entries'?' on':''}" data-a="accmode" data-m="entries" aria-pressed="${ACC.mode==='entries'}">Entries</button><button type=button class="pill${ACC.mode==='group'?' on':''}" data-a="accmode" data-m="group" aria-pressed="${ACC.mode==='group'}">By Customer</button></div>
+     <div class=row><button type=button class=p data-a="acccopy">${ico('copy','ico-sm')}Copy Statement</button><button type=button data-a="acccsv">${ico('download','ico-sm')}Export CSV</button></div>
    </div>
    <div id="accList"></div>
  </div>`;
@@ -893,9 +908,29 @@ function renderAcc(){
 function renderAccResults(){
  const v=accView(),sum=$('#accSum'),box=$('#accList');if(!sum||!box)return;
  const pl=$('#accPeriodLabel');if(pl)pl.textContent=ACC.period==='all'?'All time':v.month;
- sum.innerHTML=`<div class="card"><div class=l>Total USD</div><div class="v num">$${f2(v.total)}</div></div><div class="card"><div class=l>Fuel Litres</div><div class="v num">${v.hasLitres?f2(v.totalLitres)+' L':'—'}</div></div><div class="card"><div class=l>Entries</div><div class="v num">${v.list.length}</div></div>`;
+ sum.innerHTML=`<div class="card"><div class=l>Total USD</div><div class="v num">$${f2(v.total)}</div></div><div class="card"><div class=l>Fuel Litres</div><div class="v num">${v.hasLitres?f2(v.totalLitres)+' L':'—'}</div></div><div class="card"><div class=l>${ACC.mode==='group'?'Accounts':'Entries'}</div><div class="v num">${ACC.mode==='group'?v.groups.length:v.list.length}</div></div>`;
  box.innerHTML='';
  if(!v.list.length){const c=document.createElement('div');c.className='card empty-state';c.textContent='No matching transactions.';box.appendChild(c);return}
+ if(ACC.mode==='group'){
+   v.groups.forEach(g=>{
+     const card=document.createElement('button');card.type='button';card.className='card acccard';card.dataset.a='accgrp';card.dataset.n=g.name;card.setAttribute('aria-label','Filter entries for '+g.name);
+     const row=document.createElement('div');row.className='txn';
+     const left=document.createElement('div');
+     const nm=document.createElement('div');nm.className='txn-name';nm.style.marginTop='0';nm.textContent=g.name;
+     const meta=document.createElement('div');meta.className='meta';
+     const cntB=document.createElement('span');cntB.className='badge';cntB.textContent=g.count+(g.count===1?' entry':' entries');meta.appendChild(cntB);
+     if(g.hasLitres){const litB=document.createElement('span');litB.className='badge fuel';litB.textContent=f2(g.litres)+' L';meta.appendChild(litB)}
+     const typeB=document.createElement('span');typeB.className='badge';typeB.textContent=g.isExpense?'Expense':'Customer';meta.appendChild(typeB);
+     const lastB=document.createElement('span');lastB.className='badge num';lastB.textContent='Last '+fmtKeyShort(g.lastDate);meta.appendChild(lastB);
+     left.appendChild(nm);left.appendChild(meta);
+     const right=document.createElement('div');right.className='acc-right';
+     const amt=document.createElement('div');amt.className='amt num';amt.textContent='$'+f2(g.total);
+     const go=document.createElement('span');go.className='acc-go';go.textContent='View entries ›';
+     right.appendChild(amt);right.appendChild(go);
+     row.appendChild(left);row.appendChild(right);card.appendChild(row);box.appendChild(card);
+   });
+   return;
+ }
  v.list.forEach(t=>{
    const card=document.createElement('button');card.type='button';card.className='card acccard';card.dataset.a='accopen';card.dataset.k=t.date;card.setAttribute('aria-label','Open shift '+t.date);
    const row=document.createElement('div');row.className='txn';
@@ -915,6 +950,8 @@ function renderAccResults(){
  });
 }
 let toastTimer;function toast(msg,ms=2000){const el=$('#toast');if(!el)return;el.textContent=msg;el.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('on'),ms)}
+function csvEsc(v){const s=String(v===undefined||v===null?'':v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function exportAccountsCSV(){const v=accView();if(!v.list.length){toast('No entries to export');return}const period=ACC.period==='all'?'all-time':v.month;const lines=[];if(ACC.mode==='group'){lines.push(['Name','Category','Entries','Litres','Total USD','Last Date'].join(','));v.groups.forEach(g=>{lines.push([g.name,g.isExpense?'Expense':'Customer',g.count,g.hasLitres?g.litres.toFixed(2):'',g.total.toFixed(2),g.lastDate].map(csvEsc).join(','))})}else{lines.push(['Date','Ref','Name','Category','Product','Litres','Amount USD'].join(','));v.list.forEach(t=>{lines.push([t.date,t.ref,t.name,t.isExpense?'Expense':'Customer',t.product||'',t.litres!==null&&t.litres!==undefined?Number(t.litres).toFixed(2):'',Number(t.amount).toFixed(2)].map(csvEsc).join(','))})}const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='jerera-accounts-'+period+'-'+ACC.mode+'.csv';l.click();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('CSV exported')}
 function accountStatementText(){const v=accView(),range=v.list.length?baseDate(v.list[v.list.length-1].date)+' to '+baseDate(v.list[0].date):'No entries';const lines=['*'+(S.station||'Jerera S/S')+' — Accounts Statement*','Date range: '+range,'Period: '+(ACC.period==='all'?'All Time':v.month),'Category: '+(ACC.cat==='customer'?'Customers':ACC.cat==='expense'?'Expenses':'All')+(ACC.q.trim()?' · Search: '+ACC.q.trim():''),''];v.list.forEach(t=>{const l=t.litres!==null?f2(t.litres)+' L'+(t.product?' '+t.product:''):'—';lines.push(t.date+' · Ref '+t.ref+' · '+t.name+' · '+l+' · $'+f2(t.amount))});lines.push('','Total Litres: '+(v.hasLitres?f2(v.totalLitres)+' L':'—'),'Total USD: $'+f2(v.total),'Entries: '+v.list.length);return lines.join('\n')}
 function copyAccountStatement(){const txt=accountStatementText(),done=()=>toast('Statement copied'),fb=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done).catch(fb);else fb()}
 function copyText(txt,btn){const orig=btn.innerHTML,done=()=>{btn.textContent='Copied';setTimeout(()=>{btn.innerHTML=orig},1500)},fb=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done).catch(fb);else fb()}
@@ -982,6 +1019,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(a=='accclear'){ACC.q='';renderAcc();const qi=$('#accQ');if(qi)qi.focus();return}
  if(a=='accopen'){const k=b.dataset.k;if(S.days[k]){go(k);show('day')}return}
  if(a=='acccopy'){copyAccountStatement();return}
+ if(a=='acccsv'){exportAccountsCSV();return}
+ if(a=='accmode'){ACC.mode=b.dataset.m==='group'?'group':'entries';renderAcc();return}
+ if(a=='accgrp'){ACC.q=b.dataset.n||'';ACC.mode='entries';renderAcc();return}
  if(a=='rptf'){const f=b.dataset.f;RPT.f[f]=!RPT.f[f];b.classList.toggle('p',RPT.f[f]);b.setAttribute('aria-pressed',RPT.f[f]?'true':'false');renderRptFeed();return}
  if(a=='rcopy'){copyText(rep(S.station,calc(S.days,b.dataset.k),S.days[b.dataset.k]||{}),b);return}
  if(a=='rwa'){location.href='https://wa.me/?text='+encodeURIComponent(rep(S.station,calc(S.days,b.dataset.k),S.days[b.dataset.k]||{}));return}
