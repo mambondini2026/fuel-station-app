@@ -123,9 +123,6 @@ header.day-head{position:sticky;top:0;z-index:8;display:block;padding:8px 10px;p
 .dh-bankinfo .bv{font-size:16px;font-weight:800;color:var(--t);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dh-bankinfo .bv.neg{color:var(--err)}
 .dh-copy{flex:0 0 auto;min-height:var(--tap);padding:0 12px;font-size:13px;font-weight:700;border-radius:9px;background:var(--a);color:var(--a-ink);border-color:var(--a);white-space:nowrap}
-.hero-foot:empty{display:none}
-.hero-foot{margin-top:6px}
-.jump-chip{width:100%;min-height:var(--tap);padding:6px 12px;font-size:13px;font-weight:700;color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:10px}
 
 /* Scrollable WhatsApp Report Card inside Day main */
 .wa-card{margin-top:8px;background:var(--c);border:1px solid var(--b);border-radius:14px;box-shadow:var(--shadow-sm);overflow:hidden}
@@ -357,7 +354,7 @@ nav button.on .ic{background:var(--ok-bg);color:var(--ok)}
 </div>
 <div id=toast class=toast role="status" aria-live="polite"></div>
 <script>
-const APP_VERSION='v3.5';
+const APP_VERSION='v3.6';
 const DDMAX=9;
 const ddN=(d,i)=>has(d&&d['dd'+i+'n'])?String(d['dd'+i+'n']):(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].n)?String(d.dd[i-1].n):'');
 const ddA=(d,i)=>has(d&&d['dd'+i+'a'])?d['dd'+i+'a']:(Array.isArray(d&&d.dd)&&d.dd[i-1]&&has(d.dd[i-1].a)?d.dd[i-1].a:'');
@@ -665,7 +662,6 @@ function renderDay(){
      <div class="dh-bankinfo"><span class="bl">Banking</span><span class="bv num" id="dhBank">$${f2(r.bank)}</span></div>
      <button type="button" class="dh-copy" data-a="wacopy" id="dhCopy">${ico('copy','ico-sm')}Copy</button>
    </div>
-   <div class="hero-foot" id="heroChip"></div>
  </div>`;
  const I=(a,l,v,ph,hint='next')=>`<label class="field">${l}<input type=number step=any inputmode=decimal enterkeyhint="${hint}" autocomplete="off" data-k="${a}" value="${has(v)?v:''}" placeholder="${has(ph)?ph:''}"></label>`;
  const Dip=(a,l,v)=>`<label class="field meter-field" data-dip="${a}">${l}<input type=number step=any inputmode=decimal enterkeyhint="next" autocomplete="off" data-k="${a}" value="${has(v)?v:''}" placeholder="" aria-describedby="dipPrev-${a}"><span class="meter-foot"><span class="delta num" id="dipPrev-${a}"></span></span></label>`;
@@ -754,10 +750,7 @@ function renderRes(){
  const tb=$('#todayBtn');if(tb&&savedBaseDates().includes(todayKey()))tb.remove();
  const ds=$('#daySync');if(ds){if(isEmptyDay(d)){ds.hidden=true}else{const uns=d._sent===undefined;ds.hidden=false;ds.className='spill '+(uns?'warn':'ok');ds.innerHTML=uns?'<span class="dot"></span>Unsynced':ico('check','ico-sm')+'Synced'}}
  let w='';badM.forEach(c=>{w+=`<div class="alert bad">${ico('warn','ico-sm')}<span>Meter Alert: ${MW[c]} closing reading is lower than start reading (${f2(r.en[c]-r.st[c])} L)</span></div>`});
- if(hasCC&&Math.abs(r.over)>25)w+=`<div class="alert">${ico('warn','ico-sm')}<span>Over/Under is ${f2(r.over)} — check cash count and pump readings for extra zeros.</span></div>`;
  const wb=$('#warns');if(wb)wb.innerHTML=w;
- const hc=$('#heroChip');
- if(hc){const n=badM.length+(hasCC&&Math.abs(r.over)>25?1:0);hc.innerHTML=n?`<button type=button class="jump-chip" data-a="jumpwarn">${ico('warn','ico-sm')}${n} issue${n===1?'':'s'} · Tap to review</button>`:''}
  const R=(a,b,c)=>`<tr><td>${a}</td><td class="num">${b}</td><td class="num">${c}</td></tr>`;
  const vc=v=>v===null?'':Math.abs(v)<0.5?'ok':'warn';
  const stabilityBadge=os==='ok'?'Balanced':os==='err'?'Check cash':'Variance';
@@ -864,11 +857,10 @@ function renderRptFeed(){
    if(RPT.f.over&&!(hasCashCount(d)&&Math.abs(r.over)>=0.005))continue;
    if(RPT.f.unlock&&d.lock)continue;
    if(RPT.f.unsync&&d._sent!==undefined)continue;
-   const st=overState(r.over),hasCC=hasCashCount(d);
    cards.push(`<details class="rpt-card">
      <summary class="rpt-sum">
        <span class="rs-main"><b class="num">${fmtKeyShort(k)}</b> <span class="muted">ref ${d.ref!=null?d.ref:r.no}</span></span>
-       <span class="rs-right"><span class="num rs-bank">$${f2(r.bank)}</span>${hasCC?`<span class="sbadge ${st} num">${r.over>0?'+':''}${f2(r.over)}</span>`:''}<span class="rs-ic" title="${d.lock?'Locked':'Unlocked'}">${ico(d.lock?'lock':'unlock','ico-sm')}</span>${d._sent===undefined?'<span class="rs-dot" title="Not synced"></span>':''}</span>
+       <span class="rs-right"><span class="num rs-bank">$${f2(r.bank)}</span><span class="rs-ic" title="${d.lock?'Locked':'Unlocked'}">${ico(d.lock?'lock':'unlock','ico-sm')}</span>${d._sent===undefined?'<span class="rs-dot" title="Not synced"></span>':''}</span>
      </summary>
      <div class="rpt-drawer">
        <div class="rt">${fmtRep(rep(S.station,r,d))}</div>
@@ -1058,7 +1050,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(a=='add'){if(d.lock||d.source==='excel')return;const q=S.days[S.cur]=S.days[S.cur]||d,vis=ddVisibleCount(q);if(vis>=DDMAX)return;q._ddShow=Math.min(DDMAX,vis+1);q.source='app';q._u=Date.now();save();renderDay();const ni=$('#day').querySelector('input[data-dd="'+q._ddShow+':n"]');if(ni)ni.focus()}
  else if(a=='del'){if(d.lock||d.source==='excel')return;const i=+b.dataset.i;if(i>=1&&i<=DDMAX){d['dd'+i+'n']='';d['dd'+i+'a']=''}delete d._ddShow;d.source='app';d._u=Date.now();save();renderDay()}
  else if(a=='delday'){const q=S.days[S.cur]||{};if(q.lock){toast('Unlock this day first');return}if(q.source==='excel'){showNotice('Excel protected','This day is protected from Excel. Tap Override Excel first.');return}if(await askConfirm({title:'Delete '+fmtKeyShort(S.cur)+'?',message:'All data for this shift will be removed locally and deleted from Google Sheets on the next sync. This cannot be undone.',okText:'Delete day',danger:true})){delete S.days[S.cur];(S.tomb=S.tomb||{})[S.cur]=Date.now();save();renderDay();scheduleSync();toast('Day deleted')}}
- else if(a=='jumpwarn'){const bad=$('#day').querySelector('input.meter-bad');if(bad){bad.scrollIntoView({behavior:'smooth',block:'center'});bad.focus({preventScroll:true})}else{const w=$('#warns');if(w)w.scrollIntoView({behavior:'smooth',block:'start'})}return}
  else if(a=='wacopy'){copyReportText(rep(S.station,calc(S.days,S.cur),S.days[S.cur]||{}),b);return}
  else if(a=='report'){$('#rt').value=rep(S.station,calc(S.days,S.cur),d);$('#rep').classList.add('open')}
  else if(a=='close')$('#rep').classList.remove('open');
